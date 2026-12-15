@@ -25,7 +25,11 @@ concurrency:
 jobs:
   backend:
     name: Backend (pytest, ruff, migrations)
-    runs-on: ubuntu-latest
+    # Épinglé : `ubuntu-latest` est passé à Ubuntu 26.04, pour lequel
+    # actions/setup-python ne fournit pas Python 3.12.7 (« version not
+    # found »). Garder la version exacte de PYTHON_VERSION (render.yaml) prime
+    # sur suivre la dernière image du runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
