@@ -18,7 +18,7 @@ from flask_jwt_extended import (
     jwt_required,
 )
 from flask_limiter.util import get_remote_address
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db, formater_delai, limiter, reponse_trop_de_requetes
@@ -695,6 +695,13 @@ def verify_otp(current_user, corps):
     # changé de numéro entre-temps (send-otp concurrent), l'UPDATE ne touche
     # aucune ligne et le nouveau numéro, jamais prouvé, reste non vérifié.
     try:
+        # Lot 1.14 : toutes les lignes qui portent ce numéro sont verrouillées
+        # d'abord, dans l'ordre des identifiants. Deux vérifications
+        # concurrentes du même numéro (deux comptes qui le déclarent)
+        # s'attendent alors au lieu de s'interbloquer : la seconde voit le
+        # numéro retiré de son compte et répond 409 « numéro changé ».
+        (User.query.filter(User.phone == otp.phone).order_by(User.id)
+         .with_for_update().with_entities(User.id).all())
         verifie = (User.query.filter(User.id == current_user.id, User.phone == otp.phone)
                    .update({User.phone_verified: True}, synchronize_session=False))
         if verifie == 1:
@@ -705,9 +712,10 @@ def verify_otp(current_user, corps):
                                User.phone_verified.isnot(True))
              .update({User.phone: None}, synchronize_session=False))
             db.session.flush()
-    except IntegrityError:
+    except (IntegrityError, OperationalError):
         # Course : un autre compte a vérifié ce numéro entre-temps
-        # (`uq_users_phone_verifie`).
+        # (`uq_users_phone_verifie`), ou, par filet, PostgreSQL a rompu un
+        # interblocage que le verrouillage ordonné n'aurait pas évité.
         db.session.rollback()
         return jsonify({"error": "Ce numéro vient d'être vérifié par un autre compte.",
                         "details": []}), 409

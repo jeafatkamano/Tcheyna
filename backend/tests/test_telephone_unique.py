@@ -158,6 +158,32 @@ def test_connexion_par_telephone_vise_le_seul_compte_verifie(client, fabrique):
     assert reponse.get_json()["user"]["id"] == titulaire.id
 
 
+def test_compte_verifie_ne_change_pas_de_numero_par_send_otp(client, fabrique, entetes, codes_otp):
+    titulaire = fabrique.locataire(niveau=1, phone=NUMERO)
+
+    reponse = client.post("/api/auth/send-otp", headers=entetes(titulaire),
+                          json={"phone": "+224620000777"})
+
+    assert reponse.status_code == 200 and codes_otp == []
+    relu = User.query.get(titulaire.id)
+    assert relu.phone == NUMERO and relu.phone_verified is True
+
+
+def test_mot_de_passe_oublie_vise_le_seul_compte_verifie(client, fabrique, app, sms):
+    app.config["AT_API_KEY"] = "cle-at-de-test"
+    declarant = fabrique.locataire(niveau=0, phone=NUMERO)
+    titulaire = fabrique.locataire(niveau=1, phone=NUMERO)
+
+    reponse = client.post("/api/auth/mot-de-passe-oublie", json={"phone": NUMERO})
+    reponse.close()
+
+    assert reponse.status_code == 200
+    assert [s["destinataires"] for s in sms] == [[NUMERO]]
+    from app.models import OTPCode
+    assert OTPCode.query.filter_by(user_id=declarant.id).count() == 0
+    assert OTPCode.query.filter_by(user_id=titulaire.id).count() == 1
+
+
 # ─── Base ────────────────────────────────────────────────────
 
 def test_la_base_refuse_deux_comptes_verifies_sur_un_numero(fabrique):
