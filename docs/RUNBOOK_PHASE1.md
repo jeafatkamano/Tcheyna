@@ -382,7 +382,7 @@ rejouables sans doublon.
   pour chaque étape, ses compteurs et son erreur éventuelle ; le détail
   d'une erreur est dans les journaux Render, pas dans la réponse.
 - Durée : cron-job.org coupe l'appel au bout de 30 s. Chaque étape a un
-  budget de 5 s ; passé ce délai, elle s'arrête et le reste attend la nuit
+  budget de 4 s (6 étapes × 4 s = 24 s) ; passé ce délai, elle s'arrête et le reste attend la nuit
   suivante (`"complete": false` dans la réponse). Une étape incomplète n'est
   pas un échec. Si elle l'est plusieurs nuits de suite, relance l'appel à
   la main (voir « Vérifier ») ou lance la commande `flask` correspondante

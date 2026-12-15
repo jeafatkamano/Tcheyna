@@ -824,7 +824,13 @@ DECISION_MASQUEE_TELEPHONE = "masquee_telephone"
 
 
 def _relances_telephone(bailleur_ids):
-    """Date de la première relance D3 de chaque bailleur ({id: date})."""
+    """Date de la première relance D3 de chaque bailleur ({id: date}).
+
+    Invariant : `phone_verified` ne repasse jamais à faux sur un compte en
+    service (seule la suppression du compte l'efface). Une relance ancienne
+    vaut donc toujours préavis. Si un jour un changement de numéro le remet
+    à faux, il faudra ne compter que les relances postérieures à ce
+    changement, sous peine de masquer sans nouveau préavis."""
     if not bailleur_ids:
         return {}
     return dict(db.session.query(Verification.cible_id, db.func.min(Verification.created_at))
@@ -848,7 +854,10 @@ def masquer_annonces_non_verifiees(maintenant=None, budget=None):
       • un bailleur qui vérifie son téléphone sort du périmètre, avant comme
         après le masquage ;
       • la mise en avant payée ne protège pas : c'est une règle de sécurité,
-        pas d'inactivité.
+        pas d'inactivité ;
+      • un compte désactivé par l'admin est concerné comme les autres : ses
+        annonces restent en ligne aujourd'hui (spec, 4.2, constat 1), et
+        rien ne justifie de les soustraire à D3.
     """
     maintenant = maintenant or datetime.utcnow()
     bailleur_ids = [identifiant for (identifiant,) in (
@@ -879,7 +888,8 @@ def _annonces_en_ligne(bailleur_id):
 
 def _relancer_pour_telephone(bailleur_id, maintenant):
     masquage_le = maintenant + DELAI_MASQUAGE_TELEPHONE
-    nb = len(_annonces_en_ligne(bailleur_id))
+    nb = (Listing.query.filter(Listing.landlord_id == bailleur_id, Listing.status == "active",
+                               Listing.is_visible.is_(True)).count())
     ligne = dp.consigner(None, bailleur_id, "compte", DECISION_RELANCE_TELEPHONE,
                          f"D3 : {nb} annonce(s) en ligne, masquage prévu le "
                          f"{masquage_le:%d/%m/%Y} sans vérification du téléphone")

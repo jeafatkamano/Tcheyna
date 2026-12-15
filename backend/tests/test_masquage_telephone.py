@@ -60,7 +60,7 @@ def test_relance_une_seule_fois_et_consignee(fabrique, non_verifie, t0):
     assert masquer_annonces_non_verifiees(t0 + 5 * JOUR) == (0, 0)
 
     [notif] = _notifs(non_verifie, TYPE_RELANCE)
-    assert notif.lien == "/inscription/verification"
+    assert notif.lien == "/owner/profile"
     assert "2 annonce(s)" in notif.contenu
     assert f"{t0 + 14 * JOUR:%d/%m/%Y}" in notif.contenu
     [ligne] = _journal(non_verifie.id, DECISION_RELANCE_TELEPHONE)
@@ -105,8 +105,8 @@ def test_supprimer_la_notification_ne_repousse_pas_le_masquage(client, fabrique,
 
 def test_annonce_publiee_apres_la_relance_est_aussi_masquee(fabrique, non_verifie, t0):
     # Le masquage porte sur les annonces en ligne au jour J+14, pas sur
-    # celles de la relance (une annonce remise en ligne par un admin, par
-    # exemple, ne doit pas échapper à la règle).
+    # celles de la relance. Aucune route ne laisse aujourd'hui un bailleur
+    # non vérifié publier : le test fixe la règle pour toute voie future.
     fabrique.annonce(non_verifie)
     masquer_annonces_non_verifiees(t0)
     tardive = fabrique.annonce(non_verifie)
@@ -211,6 +211,30 @@ def test_remise_en_ligne_exige_le_telephone_verifie(client, fabrique, non_verifi
     db.session.commit()
     assert client.put(url, headers=entetes(non_verifie)).status_code == 200
     assert _en_ligne(annonce)
+
+
+def test_remise_en_ligne_apres_verification_n_est_pas_re_masquee(client, fabrique, non_verifie,
+                                                                   entetes, t0):
+    annonce = fabrique.annonce(non_verifie)
+    masquer_annonces_non_verifiees(t0)
+    masquer_annonces_non_verifiees(t0 + 14 * JOUR)
+    non_verifie.phone_verified = True
+    db.session.commit()
+    assert client.put(f"/api/listings/{annonce.id}/reactiver",
+                      headers=entetes(non_verifie)).status_code == 200
+
+    # Passage nocturne suivant : la relance ancienne ne vaut plus rien.
+    assert masquer_annonces_non_verifiees(t0 + 16 * JOUR) == (0, 0)
+    assert _en_ligne(annonce)
+
+
+def test_compte_desactive_par_l_admin_aussi_concerne(fabrique, t0):
+    desactive = fabrique.bailleur(phone_verified=False, is_active=False)
+    annonce = fabrique.annonce(desactive)
+
+    assert masquer_annonces_non_verifiees(t0) == (1, 0)
+    assert masquer_annonces_non_verifiees(t0 + 14 * JOUR) == (0, 1)
+    assert not _en_ligne(annonce)
 
 
 # ─── Budget ──────────────────────────────────────────────────

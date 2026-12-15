@@ -9,8 +9,10 @@ commandes `flask` (et non un sous-processus) :
   1. reprise des suppressions de fichiers restées en échec ;
   2. purge des pièces sans décision depuis 12 mois (D5) ;
   3. validité de 3 mois des justificatifs de revenus (D12) ;
-  4. expiration des annonces sans activité depuis 30 jours (D6) ;
-  5. rappels des visites du jour et du lendemain.
+  4. relance, puis masquage à J+14, des annonces des bailleurs au téléphone
+     non vérifié (D3, lot 2.13) ;
+  5. expiration des annonces sans activité depuis 30 jours (D6) ;
+  6. rappels des visites du jour et du lendemain.
 
 Chaque étape tourne même si une précédente échoue : il suffit d'un fichier
 que Supabase refuse durablement pour que la reprise échoue chaque nuit, et la
@@ -32,12 +34,13 @@ from app.routes.listings import expirer_annonces, masquer_annonces_non_verifiees
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 
-# 5 étapes × 5 s = 25 s au plus, sous les 30 s de cron-job.org. Un appel
-# réseau déjà lancé (suppression Supabase) va jusqu'à son terme : c'est la
-# seule marge que le budget ne tient pas, d'où DELAI_RESEAU.
-BUDGET_ETAPE_SECONDES = 5
+# 6 étapes × 4 s = 24 s au plus, sous les 30 s de cron-job.org (5 s par
+# étape jusqu'au lot 2.13, qui ajoute la sixième). Un appel réseau déjà lancé
+# (suppression Supabase) va jusqu'à son terme : c'est la seule marge que le
+# budget ne tient pas, d'où DELAI_RESEAU.
+BUDGET_ETAPE_SECONDES = 4
 # Délais (connexion, lecture) d'une suppression Supabase pendant les tâches
-# nocturnes, au lieu de 30 s : au pire 3 étapes × (5 s + 8 s), sous les 60 s
+# nocturnes, au lieu de 30 s : au pire 3 étapes × (4 s + 8 s), sous les 60 s
 # de gunicorn. Un fichier non supprimé à temps reste en file.
 DELAI_RESEAU = (3, 5)
 

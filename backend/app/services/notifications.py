@@ -139,7 +139,10 @@ def annonce_expiree(landlord_id, listing_title, listing_id, derniere_activite):
     )
 
 
-LIEN_VERIFICATION_TELEPHONE = "/inscription/verification"
+# Profil du propriétaire : son bloc de vérification sert aussi au bailleur qui
+# n'a encore enregistré aucun numéro (la page /inscription/verification le
+# renverrait ailleurs).
+LIEN_VERIFICATION_TELEPHONE = "/owner/profile"
 
 
 def annonces_a_masquer(landlord_id, nb_annonces, masquage_le):
