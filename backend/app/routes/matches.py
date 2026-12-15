@@ -66,6 +66,12 @@ def create_match(current_user, corps):
     if listing.status != "active" or not listing.is_visible:
         return jsonify({"error": "Cette annonce n'est plus disponible"}), 400
 
+    # Constat 1 (lot 1.23) : le compte du bailleur a pu être désactivé avant
+    # que ses annonces soient retirées avec lui.
+    bailleur = db.session.get(User, listing.landlord_id)
+    if bailleur is None or not bailleur.is_active:
+        return jsonify({"error": "Cette annonce n'est plus disponible"}), 400
+
     if listing.landlord_id == current_user.id:
         return jsonify({"error": "Vous ne pouvez pas candidater à votre propre annonce"}), 400
 
