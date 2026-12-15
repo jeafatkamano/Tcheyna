@@ -18,6 +18,7 @@ from flask_jwt_extended import (
     jwt_required,
 )
 from flask_limiter.util import get_remote_address
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db, formater_delai, limiter, reponse_trop_de_requetes
@@ -213,7 +214,9 @@ def register(corps):
     if phone:
         if not PHONE_RE.match(phone):
             return jsonify({"error": "Numéro de téléphone invalide"}), 400
-        if User.query.filter_by(phone=phone).first():
+        # Lot 1.14 : seul un numéro vérifié par un autre compte est pris ; un
+        # numéro seulement déclaré ailleurs ne bloque pas son vrai titulaire.
+        if User.query.filter_by(phone=phone, phone_verified=True).first():
             return jsonify({"error": "Ce numéro de téléphone est déjà utilisé"}), 409
 
     user = User(
@@ -260,10 +263,10 @@ def register(corps):
 # factice, mêmes limites. Le numéro d'un administrateur aussi : il se
 # connecte par e-mail seulement (voir « Mot de passe oublié par SMS »).
 #
-# `users.phone` est unique sur toute la table : un numéro désigne au plus un
-# compte, donc au plus un compte vérifié. Le lot 1.14, s'il lève cette
-# unicité, devra la garder parmi les numéros vérifiés (index unique partiel),
-# sans quoi un numéro pourrait ouvrir deux comptes.
+# `users.phone` est unique parmi les numéros vérifiés (lot 1.14, index
+# unique partiel `uq_users_phone_verifie`) : un numéro vérifié désigne au
+# plus un compte. Plusieurs comptes peuvent seulement le DÉCLARER ; aucun
+# d'eux ne se connecte avec.
 
 # Par numéro, toutes IP confondues, sur les seuls échecs : même valeur que la
 # limite par e-mail du lot 1.12.
@@ -573,10 +576,13 @@ def send_otp(current_user, corps):
 
     # Après l'anti-spam et les quotas : tester si un numéro est inscrit
     # (énumération) est ainsi borné par le quota du compte.
+    # Lot 1.14 : seul un compte qui a VÉRIFIÉ ce numéro le détient. Contrôlé
+    # aussi quand le numéro est déjà celui du compte : déclaré à
+    # l'inscription, il a pu être vérifié depuis par son vrai titulaire, et
+    # un SMS facturé n'a plus de raison de partir.
+    if _numero_verifie_par_un_autre(phone, current_user.id):
+        return jsonify({"error": "Ce numéro est déjà utilisé par un autre compte"}), 409
     if phone != current_user.phone:
-        existant = User.query.filter_by(phone=phone).first()
-        if existant and existant.id != current_user.id:
-            return jsonify({"error": "Ce numéro est déjà utilisé par un autre compte"}), 409
         current_user.phone = phone
 
     code = generate_otp()
@@ -621,6 +627,12 @@ def send_otp(current_user, corps):
         reponse["debug_code"] = code
 
     return jsonify(reponse), 200
+
+
+def _numero_verifie_par_un_autre(phone, user_id):
+    """Vrai si un autre compte a vérifié ce numéro (lot 1.14)."""
+    return (User.query.filter(User.phone == phone, User.phone_verified.is_(True),
+                              User.id != user_id).first() is not None)
 
 
 # ─── POST /api/auth/verify-otp ───────────────────────────────
@@ -682,8 +694,23 @@ def verify_otp(current_user, corps):
     # Le numéro vérifié est celui auquel le code a été ENVOYÉ : si le compte a
     # changé de numéro entre-temps (send-otp concurrent), l'UPDATE ne touche
     # aucune ligne et le nouveau numéro, jamais prouvé, reste non vérifié.
-    verifie = (User.query.filter(User.id == current_user.id, User.phone == otp.phone)
-               .update({User.phone_verified: True}, synchronize_session=False))
+    try:
+        verifie = (User.query.filter(User.id == current_user.id, User.phone == otp.phone)
+                   .update({User.phone_verified: True}, synchronize_session=False))
+        if verifie == 1:
+            # Lot 1.14 : le numéro est désormais prouvé par ce compte. Les
+            # comptes qui ne faisaient que le déclarer le perdent : il n'est
+            # plus le leur, et un code en attente pour eux ne le validera pas.
+            (User.query.filter(User.phone == otp.phone, User.id != current_user.id,
+                               User.phone_verified.isnot(True))
+             .update({User.phone: None}, synchronize_session=False))
+            db.session.flush()
+    except IntegrityError:
+        # Course : un autre compte a vérifié ce numéro entre-temps
+        # (`uq_users_phone_verifie`).
+        db.session.rollback()
+        return jsonify({"error": "Ce numéro vient d'être vérifié par un autre compte.",
+                        "details": []}), 409
     if verifie != 1:
         db.session.rollback()
         return jsonify({"error": "Le numéro du compte a changé depuis l'envoi du code. "
