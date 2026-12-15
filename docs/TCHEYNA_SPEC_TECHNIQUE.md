@@ -40,17 +40,16 @@ stateDiagram-v2
     accepted --> completed : conclusion par le bailleur
     pending --> cancelled : retrait du locataire, ou compte supprimé
     accepted --> cancelled : retrait du locataire, ou compte supprimé
-    rejected --> cancelled : retrait du locataire
     completed --> [*]
 ```
 
 | Transition | Déclencheur | Qui | Contrôles | Effets |
 |---|---|---|---|---|
-| → `pending` | `POST /api/matches/` (`routes/matches.py:create_match`) | locataire (`tenant`) | niveau ≥ 1, sinon 403 `action_requise: verifier_telephone` ; annonce `active` et visible, sinon 400 ; pas sa propre annonce (400) ; annonce certifiée : niveau ≥ 2, sinon 403 `action_requise: verifier_identite` ; une seule candidature par annonce (409) | score de compatibilité figé (`services/matching.py:score_compatibilite`) ; notification `nouvelle_candidature` au bailleur |
+| → `pending` | `POST /api/matches/` (`routes/matches.py:create_match`) | locataire (`tenant`) | niveau ≥ 1, sinon 403 `action_requise: verifier_telephone` ; annonce `active` et visible, sinon 400 ; bailleur désactivé : 400 (lot 1.23) ; pas sa propre annonce (400) ; annonce certifiée : niveau ≥ 2, sinon 403 `action_requise: verifier_identite` ; une seule candidature par annonce (409) | score de compatibilité figé (`services/matching.py:score_compatibilite`) ; notification `nouvelle_candidature` au bailleur |
 | `pending` → `accepted` | `PUT /api/matches/<id>/statut` `{"statut": "accepted"}` (`routes/matches.py:update_match_status`) | bailleur ou agence propriétaire de l'annonce (403 sinon) | statut courant `pending` ou `accepted`, sinon 409 | conversation créée si absente ; notification `candidature_acceptee` ; l'adresse exacte s'ouvre au locataire (`services/acces.py:STATUTS_OUVRANT_ADRESSE`) |
 | `pending`/`accepted` → `rejected` | même route, `{"statut": "rejected"}` | idem | idem | notification `candidature_refusee` ; le passeport du candidat se ferme au bailleur (`services/acces.py:STATUTS_OUVRANT_PASSEPORT`) ; frais de mise en relation déjà payés → `a_rembourser` (lot 2.12, 1.4), listés dans `frais_a_rembourser` de la réponse |
 | `accepted` → `completed` | `PUT /api/matches/<id>/conclure` (`routes/matches.py:conclure_location`) | bailleur ou agence propriétaire | statut `accepted`, sinon 400 | `completed_at` ; annonce → `matched` ; les autres candidatures `pending`/`accepted` de l'annonce → `rejected`, chacune notifiée, et leurs frais de mise en relation payés → `a_rembourser` (lot 2.12) ; notification « Location conclue » (type `candidature_acceptee`) au locataire ; les avis s'ouvrent (`routes/reviews.py:create_review`) |
-| `pending`/`accepted`/`rejected` → `cancelled` | `DELETE /api/matches/<id>` (`routes/matches.py:retirer_candidature`) | le locataire auteur (403 sinon) | refusé seulement si `completed` (400) ; verrous annonce, puis candidature, puis frais | retrait d'une candidature `accepted` : notification `candidature_retiree` au bailleur, qui précise que les frais payés ne sont pas remboursés (lot 2.12) ; sinon aucune notification |
+| `pending`/`accepted` → `cancelled` | `DELETE /api/matches/<id>` (`routes/matches.py:retirer_candidature`) | le locataire auteur (403 sinon) | `completed` ou `rejected` : 400 (lot 1.23, constat 4) ; verrous annonce, puis candidature, puis frais | retrait d'une candidature `accepted` : notification `candidature_retiree` au bailleur, qui précise que les frais payés ne sont pas remboursés (lot 2.12) ; sinon aucune notification |
 | `pending`/`accepted` → `cancelled` | suppression d'un compte (`services/donnees_personnelles.py:anonymiser_compte`) | titulaire du compte, locataire ou bailleur | — | candidatures du locataire supprimé (message effacé) et candidatures reçues sur les annonces du bailleur supprimé |
 
 Autres règles liées au statut :
@@ -95,6 +94,7 @@ Règles liées à l'état :
 - Candidater exige `active` et visible (1.1). Modifier, ajouter des photos ou des pièces n'a pas de condition d'état.
 - Aucune route ne remet en ligne une annonce retirée ; aucune ne fait sortir de `matched`.
 - La désactivation d'un compte **par l'admin** ne touche pas à ses annonces (`routes/admin.py:basculer_statut`) : voir 4.2.
+- **Lot 1.23 (constat 1)**, en ligne → retirée par le système : la désactivation d'un compte par un admin (`routes/admin.py:basculer_statut`) retire ses annonces `active` et visibles, comme la désactivation par le titulaire, et consigne chacune au journal `verifications` (objet `annonce`, décision `compte_desactive`). Les annonces `matched` et les candidatures sont inchangées ; une réactivation ne remet rien en ligne.
 - Mise en avant (indépendante de l'état) : `is_premium` et `premium_until`, posés par un paiement `mise_en_avant` (+30 jours) ; seule la date compte (`models.py:Listing.premium_actif`).
 
 > [!NOTE]
@@ -129,8 +129,8 @@ stateDiagram-v2
 | Transition | Déclencheur | Qui | Contrôles | Effets |
 |---|---|---|---|---|
 | `none`/`rejected` → `pending` | `POST /api/listings/<id>/certification` (`routes/listings.py:demander_certification`) | propriétaire (403 sinon) | déjà `pending` : 409 ; déjà `certified` : 200 sans effet ; au moins une pièce (400) et une photo (400) ; si `CINETPAY_API_KEY` est configurée, un paiement `certification` réussi pour l'annonce, sinon 402 `paiement_requis: certification` | `certification_requested_at`, note effacée ; pas de notification |
-| non certifiée → `pending` | confirmation d'un paiement `certification` (`routes/payments.py:_confirmer`) | CinetPay, via callback ou vérification | aucun contrôle des pièces ni des photos (voir 4.2) | `certification_requested_at` |
-| `pending` → `certified` | `PUT /api/admin/certifier/<id>` `{"approuve": true}` (`routes/admin.py:certifier_annonce`) | admin | aucun contrôle de l'état courant (voir 4.2) | `certified_at`, note = motif ; journal `verifications` (`certification_annonce`, `approuvee`) ; notification `annonce_certifiee` |
+| non certifiée → `pending` | confirmation d'un paiement `certification` (`routes/payments.py:_confirmer`) | CinetPay, via callback ou vérification | au moins une pièce et une photo (`dossier_de_certification_incomplet`, lot 1.23) ; sinon l'annonce reste hors examen et le paiement compte comme crédit pour la demande suivante | `certification_requested_at` |
+| `pending` → `certified` | `PUT /api/admin/certifier/<id>` `{"approuve": true}` (`routes/admin.py:certifier_annonce`) | admin | annonce `pending`, sinon 409 (lot 1.23) ; relue sous verrou | `certified_at`, note = motif ; journal `verifications` (`certification_annonce`, `approuvee`) ; notification `annonce_certifiee` |
 | `pending` → `rejected` | même route, `{"approuve": false, "motif": …}` | admin | motif obligatoire (400) | journal (`refusee`) ; notification `annonce_refusee` avec le motif ; les pièces sont conservées |
 | `rejected` → `none` | `POST /api/listings/<id>/documents` (`routes/listings.py:televerser_documents`) | propriétaire | au plus 6 pièces (`MAX_DOCUMENTS`) | permet une nouvelle demande |
 | `certified` → `none` | `PUT /api/listings/<id>` (`routes/listings.py:update_listing`) | propriétaire | un champ de `CHAMPS_CERTIFIES` change : `adresse`, `quartier`, `ville`, `type_bien`, `type_transaction`, `superficie` | `certified_at` effacé, note « Certification annulée : les caractéristiques du bien ont été modifiées. » |
@@ -252,7 +252,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | → actif | `POST /api/auth/register` (`routes/auth.py:register`) | public ; 5 par heure par IP | rôle `tenant`, `landlord` ou `agency` (un admin se crée par `backend/create_admin.py`) ; e-mail et téléphone uniques (409) | locataire : passeport créé ; jetons émis |
 | actif → désactivé | `DELETE /api/users/me` (`routes/users.py:desactiver_compte`) | titulaire | — | jetons révoqués ; toutes ses annonces retirées ; pas de ligne au journal |
-| actif → désactivé | `PUT /api/admin/users/<id>/statut` (`routes/admin.py:basculer_statut`) | admin, pas sur lui-même (400) | `is_active` absent : bascule | jetons révoqués ; journal `statut_compte`/`desactivation` ; annonces inchangées |
+| actif → désactivé | `PUT /api/admin/users/<id>/statut` (`routes/admin.py:basculer_statut`) | admin, pas sur lui-même (400) | `is_active` absent : bascule | jetons révoqués ; journal `statut_compte`/`desactivation` ; annonces en ligne retirées (`_retirer`, journal `annonce`/`compte_desactive`), annonces conclues et candidatures inchangées ; une réactivation ne les remet pas en ligne (lot 1.23) |
 | désactivé → actif | même route | admin | compte supprimé : 409 | journal `activation` ; les jetons révoqués ne revivent pas ; les annonces retirées le restent |
 | actif → supprimé | `POST /api/users/me/suppression` (`routes/users.py:supprimer_compte`) | titulaire non admin (403) ; 5 par heure par IP | mot de passe exigé (422 si faux) | `services/donnees_personnelles.py:anonymiser_compte` : fichiers supprimés, passeport effacé, annonces retirées et vidées, candidatures en cours annulées, favoris, notifications et codes OTP effacés, e-mail remplacé, mot de passe inutilisable, niveau 0, jetons révoqués |
 
@@ -417,7 +417,7 @@ Légende de la colonne Accès : **public** (sans jeton), **public+** (jeton facu
 | Méthode et chemin | Accès | Corps | Réponses notables | Débit | Fonction |
 |---|---|---|---|---|---|
 | `GET /tarifs` | public | — | services, `devise`, `devises_prises_en_charge` (`["GNF"]`, lot 2.12) | — | `tarifs` |
-| `POST /initier` | connecté | `InitierPaiement` | voir 1.4 (400, 403, 409, 422, 502, 503) | 10/min par compte (sinon IP) | `initier_paiement` |
+| `POST /initier` | connecté | `InitierPaiement` | voir 1.4 (400, 403, 409, 422, 502, 503) ; certification : 400 sans pièce ou sans photo (lot 1.23) | 10/min par compte (sinon IP) | `initier_paiement` |
 | `POST /callback` | public (webhook CinetPay) | `CallbackCinetPay`, JSON ou formulaire, champs inconnus ignorés | 200 pour tout corps valide, transaction inconnue ou déjà traitée comprises ; 400 ou 422 si `cpm_trans_id` manque ou si le corps est illisible ; 429 au-delà de la limite ; statut revérifié auprès de CinetPay | 60/min par IP | `cinetpay_callback` |
 | `GET /mes-paiements` | connecté | `statut` | paiements du compte, `total_paye` | — | `mes_paiements` |
 | `GET /<id>` | payeur, parties de la candidature, `admin` | — | 403 ; reçu | — | `recu` |
@@ -434,7 +434,7 @@ Légende de la colonne Accès : **public** (sans jeton), **public+** (jeton facu
 | `GET /revenus-pending` | — | file des justificatifs | `revenus_pending` |
 | `PUT /verify-revenus/<user_id>` | `Decision` | 404 sans passeport ; 422 `piece_absente` | `verify_revenus` |
 | `GET /certifications-pending` | — | annonces en examen, pièces en liens signés | `certifications_pending` |
-| `PUT /certifier/<listing_id>` | `Decision` | 400 refus sans motif | `certifier_annonce` |
+| `PUT /certifier/<listing_id>` | `Decision` | 400 refus sans motif ; 409 hors examen (lot 1.23) | `certifier_annonce` |
 | `GET /paiements-a-rembourser` | — | motif `hors_plateforme`, `doublon`, `candidature_close` ou `ecartee_par_le_bailleur` (lot 2.12) | `paiements_a_rembourser` |
 | `PUT /paiements/<id>/rembourse` | `Remboursement` | 404 ; 409 si pas `a_rembourser` | `marquer_rembourse` |
 | `GET /users` | paramètres `page`, `per_page` (≤ 200), `role`, `q` | — | `list_users` |
@@ -611,7 +611,7 @@ Une ligne par question, regroupées par thème. Kamano les a tranchées le 27/10
 
 ### 4.2 Constats relevés en écrivant ce document
 
-Ce sont des constats sur le code de `main`, pas des règles. La consigne du 27/10/2026 les confie au lot 1.23, un commit par constat.
+Ce sont des constats sur le code de `main`, pas des règles. La consigne du 27/10/2026 les confie au lot 1.23, un commit par constat. Les constats 1 à 4 sont corrigés par le lot 1.23 (règles reportées en 1.1, 1.3, 1.6 et 2.2) ; le 5 touche `backend/app/__init__.py` (socle) et attend que le socle soit libre.
 
 1. La désactivation d'un compte par un admin (`routes/admin.py:basculer_statut`) ne retire pas ses annonces, contrairement à la désactivation par le titulaire (`routes/users.py:desactiver_compte`). Elles restent dans la recherche et ouvertes aux candidatures (`routes/matches.py:create_match` ne regarde pas le bailleur), alors que son profil répond 404.
 2. `PUT /api/admin/certifier/<id>` ne vérifie pas que l'annonce est en examen : un admin peut certifier ou refuser une annonce `none`.
