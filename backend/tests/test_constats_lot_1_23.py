@@ -1,4 +1,6 @@
 """Lot 1.23 : constats 1 à 4 de la spécification (§4.2)."""
+import pytest
+
 from app import db
 from app.models import Match, Payment, Verification
 
@@ -155,3 +157,23 @@ def test_candidature_refusee_ne_se_retire_pas(client, fabrique, locataire, annon
 
     assert reponse.status_code == 400
     assert db.session.get(Match, candidature.id).status == "rejected"
+
+
+def test_certification_d_une_annonce_inconnue(client, admin, entetes):
+    reponse = client.put("/api/admin/certifier/inconnue", headers=entetes(admin),
+                         json={"approuve": True})
+    assert reponse.status_code == 404
+
+
+@pytest.mark.parametrize("statut", ["certified", "pending"])
+def test_confirmation_sans_dossier_ne_change_pas_l_etat(client, fabrique, bailleur, statut):
+    from app.routes.payments import _confirmer
+
+    annonce = fabrique.annonce(bailleur, certification_status=statut)
+    paiement = fabrique.paiement(bailleur, type_paiement="certification", montant=250_000,
+                                 statut="pending", listing_id=annonce.id)
+    _confirmer(paiement)
+    db.session.commit()
+
+    assert paiement.statut == "success"
+    assert annonce.certification_status == statut

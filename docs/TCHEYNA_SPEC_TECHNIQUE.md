@@ -93,7 +93,6 @@ Règles liées à l'état :
 - Une annonce retirée n'est lisible que par son propriétaire, l'admin et ses candidats, sinon 404 (`services/acces.py:peut_voir_annonce`).
 - Candidater exige `active` et visible (1.1). Modifier, ajouter des photos ou des pièces n'a pas de condition d'état.
 - Aucune route ne remet en ligne une annonce retirée ; aucune ne fait sortir de `matched`.
-- La désactivation d'un compte **par l'admin** ne touche pas à ses annonces (`routes/admin.py:basculer_statut`) : voir 4.2.
 - Mise en avant (indépendante de l'état) : `is_premium` et `premium_until`, posés par un paiement `mise_en_avant` (+30 jours) ; seule la date compte (`models.py:Listing.premium_actif`).
 - **Lot 1.23 (constat 1)**, en ligne → retirée par le système : la désactivation d'un compte par un admin (`routes/admin.py:basculer_statut`) retire ses annonces `active` et visibles, comme la désactivation par le titulaire, et consigne chacune au journal `verifications` (objet `annonce`, décision `compte_desactive`). Les annonces `matched` et les candidatures sont inchangées ; une réactivation ne remet rien en ligne.
 
