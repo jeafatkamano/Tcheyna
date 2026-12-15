@@ -450,6 +450,10 @@ def retirer_candidature(current_user, match_id):
 
     if match.status == "completed":
         return jsonify({"error": "Une location conclue ne peut pas être retirée"}), 400
+    # Constat 4 (lot 1.23) : un refus est une décision du bailleur ; la
+    # « retirer » réécrivait l'historique du locataire (refusée → retirée).
+    if match.status == "rejected":
+        return jsonify({"error": "Une candidature refusée ne peut pas être retirée"}), 400
 
     # Le bailleur d'une candidature acceptée est prévenu du retrait ; des
     # frais réglés ne sont pas remboursés (décision du 27/10/2026).

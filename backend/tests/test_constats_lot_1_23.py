@@ -144,3 +144,14 @@ def test_paiement_avec_dossier_complet_ouvre_l_examen(client, fabrique, bailleur
                                          ).get_json()["transaction_id"]
     client.post("/api/payments/callback", json={"cpm_trans_id": transaction})
     assert annonce.certification_status == "pending"
+
+
+# ─── Constat 4 : retrait d'une candidature refusée ───────────
+
+def test_candidature_refusee_ne_se_retire_pas(client, fabrique, locataire, annonce, entetes):
+    candidature = fabrique.match(locataire, annonce, status="rejected")
+
+    reponse = client.delete(f"/api/matches/{candidature.id}", headers=entetes(locataire))
+
+    assert reponse.status_code == 400
+    assert db.session.get(Match, candidature.id).status == "rejected"
