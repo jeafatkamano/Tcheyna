@@ -359,12 +359,23 @@ def certifications_pending(current_user):
 @valider_corps(Decision)
 def certifier_annonce(current_user, listing_id, corps):
     """Accorde ou refuse le badge « Annonce Certifiée »."""
-    listing = Listing.query.get_or_404(listing_id)
+    Listing.query.get_or_404(listing_id)
+    # Relue sous verrou : le bailleur peut retirer une pièce ou une photo de
+    # l'annonce en examen, ce qui la sort de l'examen (`routes/listings.py`).
+    listing = db.session.execute(
+        select(Listing).where(Listing.id == listing_id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one()
     approuve = corps.approuve
     motif = corps.motif or None
 
     if not approuve and not motif:
         return jsonify({"error": "Un motif est requis pour refuser une certification"}), 400
+    # Constat 2 (lot 1.23) : seule une annonce en examen se certifie ou se
+    # refuse. Sinon un admin pouvait certifier une annonce sans dossier, ou
+    # consommer par un refus la re-soumission gratuite d'un bailleur (D4).
+    if listing.certification_status != "pending":
+        return jsonify({"error": "Cette annonce n'est pas en attente de certification"}), 409
 
     if approuve:
         listing.certification_status = "certified"

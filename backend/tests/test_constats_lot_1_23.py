@@ -74,3 +74,24 @@ def test_temoin_candidature_acceptee_si_le_bailleur_est_actif(client, fabrique, 
     reponse = client.post("/api/matches/", headers=entetes(locataire),
                           json={"listing_id": annonce.id})
     assert reponse.status_code == 201
+
+
+# ─── Constat 2 : certification hors examen ───────────────────
+
+def test_certification_refusee_hors_examen(client, fabrique, admin, entetes):
+    for statut in ("none", "certified", "rejected"):
+        annonce = fabrique.annonce(certification_status=statut)
+        for corps in ({"approuve": True}, {"approuve": False, "motif": "Titre illisible"}):
+            reponse = client.put(f"/api/admin/certifier/{annonce.id}", headers=entetes(admin),
+                                 json=corps)
+            assert reponse.status_code == 409, (statut, corps)
+            assert annonce.certification_status == statut
+    assert Verification.query.filter_by(objet="certification_annonce").count() == 0
+
+
+def test_certification_d_une_annonce_en_examen(client, fabrique, admin, entetes):
+    annonce = fabrique.annonce(certification_status="pending")
+    reponse = client.put(f"/api/admin/certifier/{annonce.id}", headers=entetes(admin),
+                         json={"approuve": True})
+    assert reponse.status_code == 200
+    assert annonce.certification_status == "certified"
