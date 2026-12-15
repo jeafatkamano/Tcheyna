@@ -349,7 +349,8 @@ n'arrive plus, en attendant D9 :
 D5 : une pièce d'identité ou de revenus est supprimée dès la décision, et au
 plus tard 12 mois après son dépôt si personne ne l'a examinée. D'autres
 tâches tournent aussi chaque nuit : validité de 3 mois des justificatifs de
-revenus (D12), expiration des annonces sans activité (D6), rappels de visite.
+revenus (D12), masquage des annonces de bailleurs au téléphone non vérifié
+(D3, lot 2.13), expiration des annonces sans activité (D6), rappels de visite.
 
 D13 révisée (27/10/2026) : **pas de Render Cron Job** (Render exige une carte
 bancaire, même pour 1 $ par mois). Chaque nuit, **cron-job.org** (gratuit)
@@ -362,7 +363,8 @@ X-Taches-Jeton: <le jeton>
 
 La route enchaîne, dans cet ordre, les mêmes fonctions que les commandes
 `flask` : reprise des suppressions de fichiers en échec, purge des pièces,
-expiration des revenus, expiration des annonces, rappels de visite. Chaque
+expiration des revenus, masquage des annonces de bailleurs au téléphone non
+vérifié, expiration des annonces, rappels de visite. Chaque
 étape tourne même si une précédente échoue. Les clés de la base restent sur
 Render : seul le jeton sort, et il ne permet que de lancer ces tâches, toutes
 rejouables sans doublon.
@@ -472,8 +474,8 @@ journaux Render.
 Les commandes restent disponibles pour un lancement manuel depuis un poste
 qui a `DATABASE_URL` (mêmes précautions qu'à la section 4) :
 `flask donnees retenter-suppressions`, `flask donnees purger-pieces`,
-`flask donnees expirer-revenus`, `flask annonces expirer`,
-`flask visites rappeler`.
+`flask donnees expirer-revenus`, `flask annonces masquer-non-verifiees`,
+`flask annonces expirer`, `flask visites rappeler`.
 
 **Changer le jeton** (fuite, départ d'un tiers) : générer un nouveau jeton,
 le saisir sur Render, attendre le redéploiement, puis le reporter dans

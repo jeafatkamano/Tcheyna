@@ -28,7 +28,7 @@ from flask import current_app
 
 from app import db
 from app.models import FichierASupprimer
-from app.routes.listings import expirer_annonces
+from app.routes.listings import expirer_annonces, masquer_annonces_non_verifiees
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 
@@ -78,6 +78,11 @@ def _revenus(budget):
     return {"expires": expires, "relances": relances}, None
 
 
+def _masquage(budget):
+    relances, masquages = masquer_annonces_non_verifiees(budget=budget)
+    return {"relances": relances, "masquages": masquages}, None
+
+
 def _annonces(budget):
     relances, retraits = expirer_annonces(budget=budget)
     return {"relances": relances, "retraits": retraits}, None
@@ -91,6 +96,7 @@ ETAPES = (
     ("reprise_suppressions", _reprise),
     ("purge_pieces", _purge),
     ("expiration_revenus", _revenus),
+    ("masquage_telephone", _masquage),
     ("expiration_annonces", _annonces),
     ("rappels_visites", _visites),
 )

@@ -24,6 +24,7 @@ from app.models import (
     Listing,
     Match,
     Payment,
+    User,
     Verification,
     agregats_annonces,
 )
@@ -42,7 +43,12 @@ from app.schemas.listings import (
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 from app.services import stockage
-from app.services.acces import peut_voir_annonce, publication_autorisee, visibilite_adresse
+from app.services.acces import (
+    ROLES_BAILLEUR,
+    peut_voir_annonce,
+    publication_autorisee,
+    visibilite_adresse,
+)
 from app.services.matching import score_compatibilite, trier_par_compatibilite
 
 listings_bp = Blueprint("listings", __name__)
@@ -561,6 +567,10 @@ def delete_listing(current_user, listing_id):
 #   conclue  : status « matched », posé par PUT /matches/<id>/conclure. Le
 #              bien est loué ou vendu : il ne revient pas sur le marché.
 # Aucun administrateur ne retire d'annonce aujourd'hui (routes/admin.py).
+# Le système retire aussi : une annonce sans activité depuis 30 jours (D6,
+# `expirer_annonces`), et toutes les annonces d'un bailleur resté sans
+# téléphone vérifié 14 jours après notification (D3, lot 2.13,
+# `masquer_annonces_non_verifiees`).
 #
 # Le retrait ne touche pas aux candidatures : en attente ou acceptées, elles
 # le restent, comme avec DELETE depuis toujours (question posée dans la PR).
@@ -787,6 +797,121 @@ def _expirer(listing_id, maintenant):
     notify.annonce_expiree(listing.landlord_id, listing.title_fr, listing.id, derniere)
     db.session.commit()
     return True
+
+
+# ─── Bailleurs au téléphone non vérifié (D3, lot 2.13) ──────
+#
+# Depuis D3, publier exige un téléphone vérifié (`publication_autorisee`).
+# Les annonces publiées AVANT par des bailleurs non vérifiés restaient en
+# ligne : ce sont précisément les annonces appâts que D3 veut fermer (un
+# compte jamais prouvé reçoit l'identité et le passeport public des
+# candidats). Décision du 27/10/2026 : notification, puis masquage au bout
+# de 14 jours sans vérification.
+#
+# La date de notification vit dans le journal `verifications` et non dans
+# la notification elle-même : le bailleur peut supprimer une notification,
+# ce qui repousserait le masquage indéfiniment ; il ne peut pas toucher au
+# journal. Aucune migration n'est donc nécessaire.
+#
+# Masquer, c'est retirer (`_retirer`) : les candidatures sont inchangées,
+# comme pour un retrait volontaire ou une expiration (tranché le 15/12/2026).
+# La remise en ligne passe par PUT /<id>/reactiver, que
+# `publication_autorisee` refuse tant que le téléphone n'est pas vérifié.
+
+DELAI_MASQUAGE_TELEPHONE = timedelta(days=14)
+DECISION_RELANCE_TELEPHONE = "relance_telephone"
+DECISION_MASQUEE_TELEPHONE = "masquee_telephone"
+
+
+def _relances_telephone(bailleur_ids):
+    """Date de la première relance D3 de chaque bailleur ({id: date})."""
+    if not bailleur_ids:
+        return {}
+    return dict(db.session.query(Verification.cible_id, db.func.min(Verification.created_at))
+                .filter(Verification.objet == "compte",
+                        Verification.decision == DECISION_RELANCE_TELEPHONE,
+                        Verification.cible_id.in_(bailleur_ids))
+                .group_by(Verification.cible_id).all())
+
+
+def masquer_annonces_non_verifiees(maintenant=None, budget=None):
+    """Relance, puis masque, les annonces en ligne des bailleurs dont le
+    téléphone n'est pas vérifié (D3). Retourne (relances, annonces masquées).
+
+    Faite pour le cron quotidien (`flask annonces masquer-non-verifiees`,
+    tâches nocturnes) :
+      • relance : une seule par bailleur, consignée au journal ; rejouer la
+        commande ne relance pas deux fois ;
+      • masquage : 14 jours au moins après la relance, de toutes ses
+        annonces en ligne à ce moment-là ; une notification en résume le
+        nombre ;
+      • un bailleur qui vérifie son téléphone sort du périmètre, avant comme
+        après le masquage ;
+      • la mise en avant payée ne protège pas : c'est une règle de sécurité,
+        pas d'inactivité.
+    """
+    maintenant = maintenant or datetime.utcnow()
+    bailleur_ids = [identifiant for (identifiant,) in (
+        db.session.query(Listing.landlord_id).join(User, User.id == Listing.landlord_id)
+        .filter(Listing.status == "active", Listing.is_visible.is_(True),
+                User.role.in_(ROLES_BAILLEUR), User.phone_verified.isnot(True))
+        .distinct().order_by(Listing.landlord_id).all())]
+    relancees = _relances_telephone(bailleur_ids)
+
+    relances = masquages = 0
+    for bailleur_id in bailleur_ids:
+        if budget is not None and not budget.reste():
+            break
+        relance_le = relancees.get(bailleur_id)
+        if relance_le is None:
+            _relancer_pour_telephone(bailleur_id, maintenant)
+            relances += 1
+        elif maintenant >= relance_le + DELAI_MASQUAGE_TELEPHONE:
+            masquages += _masquer_pour_telephone(bailleur_id, maintenant)
+    return relances, masquages
+
+
+def _annonces_en_ligne(bailleur_id):
+    return (Listing.query.filter(Listing.landlord_id == bailleur_id, Listing.status == "active",
+                                 Listing.is_visible.is_(True))
+            .order_by(Listing.id).all())
+
+
+def _relancer_pour_telephone(bailleur_id, maintenant):
+    masquage_le = maintenant + DELAI_MASQUAGE_TELEPHONE
+    nb = len(_annonces_en_ligne(bailleur_id))
+    ligne = dp.consigner(None, bailleur_id, "compte", DECISION_RELANCE_TELEPHONE,
+                         f"D3 : {nb} annonce(s) en ligne, masquage prévu le "
+                         f"{masquage_le:%d/%m/%Y} sans vérification du téléphone")
+    notif = notify.annonces_a_masquer(bailleur_id, nb, masquage_le)
+    # Date simulée par les tests ; en production, c'est maintenant.
+    ligne.created_at = notif.created_at = maintenant
+    db.session.commit()
+
+
+def _masquer_pour_telephone(bailleur_id, maintenant):
+    """Masque les annonces en ligne du bailleur, sous verrou : une
+    vérification du téléphone arrivée depuis la lecture les garde en ligne.
+    Retourne le nombre d'annonces masquées."""
+    bailleur = db.session.execute(
+        db.select(User).filter_by(id=bailleur_id).with_for_update()
+        .execution_options(populate_existing=True)).scalar_one()
+    if bailleur.phone_verified:
+        db.session.rollback()
+        return 0
+    masquees = 0
+    for annonce in _annonces_en_ligne(bailleur_id):
+        annonce = _annonce_verrouillee(annonce.id)
+        if not _en_ligne(annonce):
+            continue
+        _retirer(annonce)
+        dp.consigner(None, annonce.id, "annonce", DECISION_MASQUEE_TELEPHONE,
+                     "D3 : téléphone non vérifié 14 jours après notification")
+        masquees += 1
+    if masquees:
+        notify.annonces_masquees(bailleur_id, masquees).created_at = maintenant
+    db.session.commit()
+    return masquees
 
 
 @listings_bp.route("/<string:listing_id>/confirmer", methods=["PUT"])
