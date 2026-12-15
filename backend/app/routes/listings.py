@@ -897,6 +897,18 @@ def etats_certification(annonces, exclure_paiement_id=None):
     return etats
 
 
+def dossier_de_certification_incomplet(listing):
+    """Message d'erreur si `listing` n'a pas de quoi être examinée (aucune
+    pièce de propriété ou aucune photo), sinon None. Lue aussi par
+    `routes.payments` à l'initiation et à la confirmation (lot 1.23)."""
+    if not listing.documents:
+        return ("Ajoutez au moins un document de propriété (titre foncier, "
+                "bail ou acte notarié) avant de demander la certification")
+    if not listing.images_urls:
+        return "Ajoutez au moins une photo du bien"
+    return None
+
+
 def certification_a_payer(listing, exclure_paiement_id=None):
     """Une nouvelle demande de certification de `listing` exige-t-elle un
     nouveau paiement ? Lue aussi par `routes.payments`, qui n'admet un
@@ -919,13 +931,9 @@ def demander_certification(current_user, listing_id):
     if listing.is_certified:
         return jsonify({"message": "Cette annonce est déjà certifiée"}), 200
 
-    if not listing.documents:
-        return jsonify({
-            "error": "Ajoutez au moins un document de propriété (titre foncier, "
-                     "bail ou acte notarié) avant de demander la certification"
-        }), 400
-    if not listing.images_urls:
-        return jsonify({"error": "Ajoutez au moins une photo du bien"}), 400
+    manque = dossier_de_certification_incomplet(listing)
+    if manque:
+        return jsonify({"error": manque}), 400
 
     # La certification est un service payant du modèle économique. Tant que la
     # passerelle Mobile Money n'est pas configurée, aucun propriétaire ne peut

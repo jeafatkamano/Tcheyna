@@ -1,6 +1,6 @@
 """Lot 1.23 : constats 1 à 4 de la spécification (§4.2)."""
 from app import db
-from app.models import Match, Verification
+from app.models import Match, Payment, Verification
 
 # ─── Constat 1 : désactivation d'un compte par un admin ──────
 
@@ -95,3 +95,52 @@ def test_certification_d_une_annonce_en_examen(client, fabrique, admin, entetes)
                          json={"approuve": True})
     assert reponse.status_code == 200
     assert annonce.certification_status == "certified"
+
+
+# ─── Constat 3 : paiement de certification sans dossier ──────
+
+def _initier_certification(client, entetes, bailleur, annonce):
+    return client.post("/api/payments/initier", headers=entetes(bailleur),
+                       json={"type_paiement": "certification", "listing_id": annonce.id})
+
+
+def test_paiement_de_certification_refuse_sans_dossier(client, fabrique, bailleur, entetes,
+                                                      cinetpay):
+    sans_piece = fabrique.annonce(bailleur)
+    sans_photo = fabrique.annonce(bailleur, documents_urls="/uploads/titre.pdf",
+                                  images_urls=None)
+    for annonce, attendu in ((sans_piece, "document de propriété"), (sans_photo, "photo")):
+        reponse = _initier_certification(client, entetes, bailleur, annonce)
+        assert reponse.status_code == 400
+        assert attendu in reponse.get_json()["error"]
+    assert Payment.query.count() == 0
+
+
+def test_piece_retiree_avant_la_confirmation(client, fabrique, bailleur, entetes, cinetpay):
+    annonce = fabrique.annonce(bailleur, documents_urls="/uploads/titre.pdf")
+    transaction = _initier_certification(client, entetes, bailleur, annonce
+                                         ).get_json()["transaction_id"]
+    annonce.documents_urls = None
+    db.session.commit()
+
+    assert client.post("/api/payments/callback",
+                       json={"cpm_trans_id": transaction}).status_code == 200
+
+    assert Payment.query.one().statut == "success"
+    assert annonce.certification_status == "none"
+    # Le paiement reste un crédit : le dossier complété, la demande passe
+    # sans nouveau paiement.
+    annonce.documents_urls = "/uploads/titre.pdf"
+    db.session.commit()
+    reponse = client.post(f"/api/listings/{annonce.id}/certification", headers=entetes(bailleur))
+    assert reponse.status_code == 200
+    assert annonce.certification_status == "pending"
+
+
+def test_paiement_avec_dossier_complet_ouvre_l_examen(client, fabrique, bailleur, entetes,
+                                                     cinetpay):
+    annonce = fabrique.annonce(bailleur, documents_urls="/uploads/titre.pdf")
+    transaction = _initier_certification(client, entetes, bailleur, annonce
+                                         ).get_json()["transaction_id"]
+    client.post("/api/payments/callback", json={"cpm_trans_id": transaction})
+    assert annonce.certification_status == "pending"
