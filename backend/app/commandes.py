@@ -14,6 +14,7 @@ from werkzeug.security import generate_password_hash
 from app import db
 from app.models import OTPCode, User
 from app.routes.listings import expirer_annonces
+from app.routes.matches import confirmer_conclusions_echues
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 
@@ -100,6 +101,22 @@ def expirer():
     relances, retraits = expirer_annonces()
     click.echo(f"{relances} relance(s) envoyée(s), {retraits} annonce(s) retirée(s) "
                "faute d'activité.")
+
+
+# ─── Candidatures (lot 2.5 suite) ────────────────────────────
+
+candidatures_cli = AppGroup("candidatures", help="Suivi des candidatures.")
+
+
+@candidatures_cli.command("confirmer-conclusions")
+def confirmer_conclusions():
+    """Rappelle la veille, puis confirme d'office à J+7, les conclusions de
+    location déclarées par une partie et laissées sans réponse par l'autre
+    (D8). Sans doublon si la commande est rejouée : à lancer une fois par
+    jour, à heure fixe."""
+    rappels, confirmations = confirmer_conclusions_echues()
+    click.echo(f"{rappels} rappel(s) envoyé(s), {confirmations} location(s) "
+               "confirmée(s) d'office.")
 
 
 # ─── Données personnelles ────────────────────────────────────

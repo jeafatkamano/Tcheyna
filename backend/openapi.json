@@ -1776,7 +1776,7 @@
         "tags": [
           "matches"
         ],
-        "summary": "Marque la location comme conclue : l'annonce sort du marché et les deux",
+        "summary": "Déclare la location conclue, ou confirme la déclaration de l'autre partie",
         "responses": {
           "2XX": {
             "description": "Succès"
@@ -1808,7 +1808,51 @@
         ],
         "x-roles": [
           "landlord",
-          "agency"
+          "agency",
+          "tenant"
+        ]
+      }
+    },
+    "/api/matches/{match_id}/contester": {
+      "put": {
+        "operationId": "matches_contester_conclusion",
+        "tags": [
+          "matches"
+        ],
+        "summary": "La partie qui n'a pas déclaré la conclusion la conteste : la",
+        "responses": {
+          "2XX": {
+            "description": "Succès"
+          },
+          "404": {
+            "$ref": "#/components/responses/Introuvable"
+          },
+          "401": {
+            "$ref": "#/components/responses/NonAuthentifie"
+          },
+          "403": {
+            "$ref": "#/components/responses/Interdit"
+          }
+        },
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "x-roles": [
+          "landlord",
+          "agency",
+          "tenant"
         ]
       }
     },
@@ -4851,6 +4895,40 @@
               }
             ]
           },
+          "conclusion_declaree_le": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conclusion_declaree_par": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bailleur",
+                  "locataire"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmation_automatique_le": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "commission": {
             "type": "integer"
           },
@@ -4884,6 +4962,9 @@
           "score_compatibilite",
           "visite_date",
           "completed_at",
+          "conclusion_declaree_le",
+          "conclusion_declaree_par",
+          "confirmation_automatique_le",
           "commission",
           "conversation_id",
           "created_at"

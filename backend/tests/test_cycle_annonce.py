@@ -502,13 +502,17 @@ def _verrous_pendant(client, appel):
 
 
 def test_conclusion_verrouille_l_annonce_puis_la_candidature(client, match, bailleur, entetes):
-    reponse, verrous = _verrous_pendant(
-        client, lambda: client.put(f"/api/matches/{match.id}/conclure", headers=entetes(bailleur)))
+    # Lot 2.5 suite : la déclaration (bailleur) puis la confirmation
+    # (locataire) prennent chacune les deux verrous, dans le même ordre.
+    for partie in (bailleur, match.tenant):
+        reponse, verrous = _verrous_pendant(
+            client, lambda partie=partie: client.put(f"/api/matches/{match.id}/conclure",
+                                                     headers=entetes(partie)))
 
-    assert reponse.status_code == 200
-    assert len(verrous) == 2
-    assert "FROM listings" in verrous[0] and verrous[0].endswith("FOR UPDATE")
-    assert "FROM matches" in verrous[1] and verrous[1].endswith("FOR NO KEY UPDATE")
+        assert reponse.status_code == 200
+        assert len(verrous) == 2
+        assert "FROM listings" in verrous[0] and verrous[0].endswith("FOR UPDATE")
+        assert "FROM matches" in verrous[1] and verrous[1].endswith("FOR NO KEY UPDATE")
     assert Listing.query.get(match.listing_id).status == "matched"
 
 

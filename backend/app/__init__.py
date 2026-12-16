@@ -153,6 +153,10 @@ def create_app(config_class=Config):
     from app.commandes import annonces_cli
     app.cli.add_command(annonces_cli)
 
+    # Confirmation d'office des conclusions sans réponse (D8, lot 2.5 suite).
+    from app.commandes import candidatures_cli
+    app.cli.add_command(candidatures_cli)
+
     from app.openapi import api_cli
     app.cli.add_command(api_cli)
 

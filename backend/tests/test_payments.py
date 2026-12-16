@@ -931,13 +931,13 @@ def test_candidature_close_pendant_le_paiement_frais_a_rembourser(client, candid
 
 
 def test_location_conclue_avec_un_autre_frais_a_rembourser(client, fabrique, candidature,
-                                                           bailleur, entetes, cinetpay):
+                                                           bailleur, entetes, cinetpay,
+                                                           conclure):
     # Le bailleur paie pour un candidat puis conclut avec un autre : la
     # candidature payée est libérée (refusée), ses frais rendus.
     paiement = _paiement_initie(_initier_frais(client, entetes, bailleur, candidature))
     autre = fabrique.match(fabrique.locataire(), candidature.listing, status="accepted")
-    assert client.put(f"/api/matches/{autre.id}/conclure",
-                      headers=entetes(bailleur)).status_code == 200
+    assert conclure(autre, bailleur).status_code == 200
 
     _callback(client, paiement)
 

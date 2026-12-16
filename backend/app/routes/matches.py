@@ -2,20 +2,28 @@
 routes/matches.py — Mise en relation bidirectionnelle.
 
 Cycle de vie : le locataire candidate (`pending`) → le propriétaire accepte
-(`accepted`, ce qui ouvre la messagerie) ou refuse (`rejected`) → la location est
+(`accepted`, ce qui ouvre la messagerie) ou refuse (`rejected`) → une partie
+déclare la location conclue, l'autre la confirme (ou d'office à J+7) : elle est
 conclue (`completed`, ce qui ouvre les avis croisés).
 
 Location (D1) : l'acceptation exige les frais de mise en relation. La
 candidature reste `pending` jusqu'à la confirmation du paiement, qui
 l'accepte (`routes.payments._confirmer` → `accepter_candidature`).
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import select
 
 from app import db
-from app.models import Conversation, Listing, Match, User, abonnements_passeport
+from app.models import (
+    DELAI_CONFIRMATION_CONCLUSION,
+    Conversation,
+    Listing,
+    Match,
+    User,
+    abonnements_passeport,
+)
 from app.routes import current_user_required, role_required
 from app.routes.listings import _annonce_verrouillee
 from app.routes.payments import (
@@ -25,6 +33,7 @@ from app.routes.payments import (
 )
 from app.schemas import valider_corps
 from app.schemas.matches import Candidature, DecisionCandidature, Visite
+from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 from app.services.acces import locataires_ouverts, passeport_pour, profil_suggestion
 from app.services.matching import score_compatibilite
@@ -40,6 +49,10 @@ NIVEAU_MIN_ANNONCE_CERTIFIEE = 2
 # Un refus, un retrait ou la conclusion libèrent une place.
 PLAFOND_CANDIDATURES_ACTIVES = 5
 STATUTS_CANDIDATURE_ACTIVE = ("pending", "accepted")
+
+# Lot 2.5 suite : rappel à la partie qui n'a pas répondu, la veille de la
+# confirmation d'office d'une conclusion déclarée.
+DELAI_RAPPEL_CONCLUSION = timedelta(days=1)
 
 
 # ─── POST /api/matches ───────────────────────────────────────
@@ -376,35 +389,66 @@ def planifier_visite(current_user, match_id, corps):
     return jsonify({"message": "Visite planifiée", "match": match.to_dict(viewer=current_user)}), 200
 
 
-# ─── PUT /api/matches/<id>/conclure ──────────────────────────
+# ─── Conclusion : déclarée par une partie, confirmée par l'autre ──
+#
+# Lot 2.5 suite (D8, audit du 20/10/2026). Une partie déclare la location
+# conclue ; l'autre la confirme (même route) ou la conteste. Sans réponse,
+# la tâche nocturne la confirme d'office à J+7 (`DELAI_CONFIRMATION_CONCLUSION`),
+# après un rappel la veille. Seule la confirmation conclut : statut
+# `completed`, annonce `matched`, autres candidatures refusées, avis ouverts
+# pendant 30 jours à partir de `completed_at`. Un bailleur ne peut donc plus
+# fabriquer seul une location « conclue » pour obtenir ou donner des avis.
 
-@matches_bp.route("/<string:match_id>/conclure", methods=["PUT"])
-@role_required("landlord", "agency")
-def conclure_location(current_user, match_id):
-    """Marque la location comme conclue : l'annonce sort du marché et les deux
-    parties peuvent désormais se noter."""
+DECISION_CONCLUSION_CONTESTEE = "conclusion_contestee"
+
+
+def _parties(match):
+    """(bailleur_id, locataire_id) de la candidature."""
+    return (match.listing.landlord_id if match.listing else None), match.tenant_id
+
+
+def _candidature_conclusion_verrouillee(match_id, current_user):
+    """La candidature relue sous verrou, avec l'annonce verrouillée avant
+    elle (même ordre que partout ailleurs, sans quoi deux requêtes croisées
+    s'interbloqueraient ; une remise en ligne simultanée, qui prend le même
+    verrou, ne peut ni s'intercaler ni écraser « matched »).
+
+    Retourne (candidature, None) ou (None, réponse d'erreur). Un compte qui
+    n'est pas partie à la candidature reçoit 403, comme avant."""
     match = Match.query.get_or_404(match_id)
-    if not match.listing or match.listing.landlord_id != current_user.id:
-        return jsonify({"error": "Non autorisé"}), 403
-    # Lot 2.2 : l'annonce sous verrou, PUIS la candidature (même ordre que
-    # partout ailleurs, sans quoi deux requêtes croisées s'interbloqueraient).
-    # Une remise en ligne simultanée (`listings.reactiver_annonce`, qui prend
-    # le même verrou) ne peut ni s'intercaler ni écraser « matched ».
-    Listing.query.filter_by(id=match.listing_id).with_for_update().populate_existing().one()
-    match = (Match.query.filter_by(id=match_id).with_for_update(key_share=True)
-             .populate_existing().one())
+    bailleur_id, locataire_id = _parties(match)
+    if current_user.id not in (bailleur_id, locataire_id):
+        return None, (jsonify({"error": "Non autorisé"}), 403)
+    _annonce_verrouillee(match.listing_id)
+    match = db.session.execute(_requete_candidature_verrouillee(match_id)).scalar_one()
+    return match, None
 
-    if match.status != "accepted":
-        return jsonify({"error": "Seule une candidature acceptée peut être conclue"}), 400
 
+def _reponse_conclusion(match, current_user, message, conclusion, code=200):
+    return jsonify({
+        "message": message,
+        "conclusion": conclusion,
+        "match": match.to_dict(viewer=current_user),
+        "commission": match.commission,
+        "devise": match.listing.devise,
+    }), code
+
+
+def confirmer_conclusion(match, maintenant):
+    """Conclut la location : la candidature passe `completed`, l'annonce sort
+    du marché, les autres candidats sont libérés, les deux parties peuvent se
+    noter pendant 30 jours. Ne valide pas la transaction.
+
+    L'appelant tient les verrous de l'annonce puis de la candidature, et a
+    vérifié qu'elle est acceptée avec une conclusion déclarée."""
     match.status = "completed"
-    match.completed_at = datetime.utcnow()
+    match.completed_at = maintenant
     match.listing.status = "matched"
 
     # Les autres candidats sont libérés plutôt que laissés sans réponse.
     autres = Match.query.filter(Match.listing_id == match.listing_id,
                                 Match.id != match.id,
-                                Match.status.in_(("pending", "accepted"))).all()
+                                Match.status.in_(STATUTS_CANDIDATURE_ACTIVE)).all()
     for autre in autres:
         autre.status = "rejected"
         notify.candidature_traitee(autre.tenant_id, False, match.listing.title_fr, autre.id)
@@ -412,20 +456,154 @@ def conclure_location(current_user, match_id):
         # des frais réglés sur l'une d'elles sont remboursés (27/10/2026).
         rembourser_frais_ecartes(autre)
 
-    notify.notifier(
-        match.tenant_id, "candidature_acceptee", "Location conclue 🎉",
-        f"Votre location de « {match.listing.title_fr} » est confirmée. "
-        "Vous pouvez laisser un avis sur le propriétaire pendant 30 jours.",
-        f"/tenant/matches?avis={match.id}",
-    )
-    db.session.commit()
+    bailleur_id, locataire_id = _parties(match)
+    notify.conclusion_confirmee(locataire_id, match, "le propriétaire")
+    notify.conclusion_confirmee(bailleur_id, match, "le locataire")
 
+
+@matches_bp.route("/<string:match_id>/conclure", methods=["PUT"])
+@role_required("landlord", "agency", "tenant")
+def conclure_location(current_user, match_id):
+    """Déclare la location conclue, ou confirme la déclaration de l'autre partie.
+
+    • aucune déclaration : celle de l'appelant est enregistrée, l'autre partie
+      est prévenue (`conclusion: "declaree"`) ;
+    • déjà déclarée par l'appelant : rien ne change (idempotent) ;
+    • déclarée par l'autre partie : la location est conclue
+      (`conclusion: "confirmee"`).
+    """
+    match, refus = _candidature_conclusion_verrouillee(match_id, current_user)
+    if refus:
+        return refus
+
+    if match.status != "accepted":
+        return jsonify({"error": "Seule une candidature acceptée peut être conclue"}), 400
+
+    maintenant = datetime.utcnow()
+    if match.conclusion_declaree_par is None:
+        match.conclusion_declaree_par = current_user.id
+        match.conclusion_declaree_le = maintenant
+        match.conclusion_rappel_le = None
+        bailleur_id, locataire_id = _parties(match)
+        autre_id = locataire_id if current_user.id == bailleur_id else bailleur_id
+        notify.conclusion_declaree(autre_id, current_user.full_name, match,
+                                   maintenant + DELAI_CONFIRMATION_CONCLUSION)
+        db.session.commit()
+        return _reponse_conclusion(
+            match, current_user,
+            "Location déclarée conclue : l'autre partie a 7 jours pour la confirmer "
+            "ou la contester.", "declaree")
+
+    if match.conclusion_declaree_par == current_user.id:
+        db.session.rollback()
+        return _reponse_conclusion(
+            match, current_user,
+            "Location déjà déclarée conclue : en attente de l'autre partie.", "declaree")
+
+    confirmer_conclusion(match, maintenant)
+    db.session.commit()
+    return _reponse_conclusion(match, current_user, "Location conclue", "confirmee")
+
+
+@matches_bp.route("/<string:match_id>/contester", methods=["PUT"])
+@role_required("landlord", "agency", "tenant")
+def contester_conclusion(current_user, match_id):
+    """La partie qui n'a pas déclaré la conclusion la conteste : la
+    déclaration est effacée, la candidature reste acceptée (sans arbitrage),
+    le déclarant est prévenu. Chaque contestation est consignée au journal :
+    des déclarations et contestations répétées s'y lisent."""
+    match, refus = _candidature_conclusion_verrouillee(match_id, current_user)
+    if refus:
+        return refus
+
+    if match.status != "accepted" or match.conclusion_declaree_par is None:
+        db.session.rollback()
+        return jsonify({"error": "Aucune conclusion en attente sur cette candidature"}), 409
+    if match.conclusion_declaree_par == current_user.id:
+        db.session.rollback()
+        return jsonify({"error": "Vous ne pouvez pas contester votre propre déclaration"}), 403
+
+    declarant_id = match.conclusion_declaree_par
+    declaree_le = match.conclusion_declaree_le
+    match.conclusion_declaree_par = None
+    match.conclusion_declaree_le = None
+    match.conclusion_rappel_le = None
+    dp.consigner(current_user, match.id, "candidature", DECISION_CONCLUSION_CONTESTEE,
+                 f"Conclusion déclarée le {declaree_le:%d/%m/%Y}")
+    notify.conclusion_contestee(declarant_id, current_user.full_name, match)
+    db.session.commit()
     return jsonify({
-        "message": "Location conclue",
+        "message": "Conclusion contestée : la candidature reste acceptée.",
         "match": match.to_dict(viewer=current_user),
-        "commission": match.commission,
-        "devise": match.listing.devise,
     }), 200
+
+
+def confirmer_conclusions_echues(maintenant=None, budget=None):
+    """Rappelle, puis confirme d'office, les conclusions laissées sans
+    réponse. Retourne (rappels envoyés, conclusions confirmées).
+
+    Faite pour la tâche nocturne et `flask candidatures confirmer-conclusions` :
+      • rappel : dès la veille de l'échéance (déclaration + 6 jours), une seule
+        fois par déclaration (`conclusion_rappel_le`) ;
+      • confirmation : à l'échéance (déclaration + 7 jours). La candidature est
+        relue sous verrou : une contestation, un retrait ou un refus arrivés
+        depuis la lecture l'emportent.
+
+    `budget` (tâches nocturnes, lot 1.25) épuisé : les candidatures
+    restantes attendent le passage suivant."""
+    maintenant = maintenant or datetime.utcnow()
+    debut_rappel = maintenant - DELAI_CONFIRMATION_CONCLUSION + DELAI_RAPPEL_CONCLUSION
+    echues = (Match.query
+              .filter(Match.status == "accepted",
+                      Match.conclusion_declaree_le.isnot(None),
+                      Match.conclusion_declaree_le <= debut_rappel)
+              .order_by(Match.conclusion_declaree_le, Match.id)
+              .with_entities(Match.id)
+              .all())
+
+    rappels = confirmations = 0
+    for (match_id,) in echues:
+        if budget is not None and not budget.reste():
+            break
+        resultat = _traiter_conclusion_echue(match_id, maintenant)
+        if resultat == "rappel":
+            rappels += 1
+        elif resultat == "confirmee":
+            confirmations += 1
+    return rappels, confirmations
+
+
+def _traiter_conclusion_echue(match_id, maintenant):
+    """Une candidature de `confirmer_conclusions_echues`, sous verrou et dans
+    sa propre transaction. Retourne « rappel », « confirmee » ou None."""
+    match = db.session.get(Match, match_id)
+    if match is None:
+        return None
+    _annonce_verrouillee(match.listing_id)
+    match = db.session.execute(_requete_candidature_verrouillee(match_id)).scalar_one()
+    if match.status != "accepted" or match.conclusion_declaree_le is None:
+        db.session.rollback()
+        return None
+
+    echeance = match.conclusion_declaree_le + DELAI_CONFIRMATION_CONCLUSION
+    if maintenant >= echeance:
+        confirmer_conclusion(match, maintenant)
+        db.session.commit()
+        return "confirmee"
+
+    if match.conclusion_rappel_le is None and maintenant >= echeance - DELAI_RAPPEL_CONCLUSION:
+        bailleur_id, locataire_id = _parties(match)
+        autre_id = (locataire_id if match.conclusion_declaree_par == bailleur_id
+                    else bailleur_id)
+        notif = notify.conclusion_rappel(autre_id, match, echeance)
+        # Date simulée par les tests ; en production, c'est maintenant.
+        notif.created_at = maintenant
+        match.conclusion_rappel_le = maintenant
+        db.session.commit()
+        return "rappel"
+
+    db.session.rollback()
+    return None
 
 
 # ─── DELETE /api/matches/<id> ────────────────────────────────

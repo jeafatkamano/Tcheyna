@@ -83,12 +83,12 @@ def test_un_autre_bailleur_ne_peut_ni_refuser_ni_declencher_un_remboursement(
 
 
 def test_conclure_avec_un_autre_rembourse_les_frais_des_candidatures_ecartees(
-        client, fabrique, acceptee_payee, annonce, bailleur, admin, entetes):
+        client, fabrique, acceptee_payee, annonce, bailleur, admin, conclure):
     retenue = fabrique.match(fabrique.locataire(niveau=1), annonce, status="accepted")
     fabrique.paiement(bailleur, type_paiement=FRAIS, match_id=retenue.id,
                       listing_id=annonce.id, statut="success")
 
-    reponse = client.put(f"/api/matches/{retenue.id}/conclure", headers=entetes(bailleur))
+    reponse = conclure(retenue, bailleur)
 
     assert reponse.status_code == 200
     assert Match.query.get(acceptee_payee.id).status == "rejected"

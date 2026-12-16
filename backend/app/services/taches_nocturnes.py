@@ -10,7 +10,10 @@ commandes `flask` (et non un sous-processus) :
   2. purge des pièces sans décision depuis 12 mois (D5) ;
   3. validité de 3 mois des justificatifs de revenus (D12) ;
   4. expiration des annonces sans activité depuis 30 jours (D6) ;
-  5. rappels des visites du jour et du lendemain.
+  5. rappels des visites du jour et du lendemain ;
+  6. rappel, puis confirmation d'office à J+7, des conclusions de location
+     déclarées par une partie et laissées sans réponse par l'autre (lot 2.5
+     suite, D8).
 
 Chaque étape tourne même si une précédente échoue : il suffit d'un fichier
 que Supabase refuse durablement pour que la reprise échoue chaque nuit, et la
@@ -29,15 +32,16 @@ from flask import current_app
 from app import db
 from app.models import FichierASupprimer
 from app.routes.listings import expirer_annonces
+from app.routes.matches import confirmer_conclusions_echues
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 
-# 5 étapes × 5 s = 25 s au plus, sous les 30 s de cron-job.org. Un appel
+# 6 étapes × 4 s = 24 s au plus, sous les 30 s de cron-job.org. Un appel
 # réseau déjà lancé (suppression Supabase) va jusqu'à son terme : c'est la
 # seule marge que le budget ne tient pas, d'où DELAI_RESEAU.
-BUDGET_ETAPE_SECONDES = 5
+BUDGET_ETAPE_SECONDES = 4
 # Délais (connexion, lecture) d'une suppression Supabase pendant les tâches
-# nocturnes, au lieu de 30 s : au pire 3 étapes × (5 s + 8 s), sous les 60 s
+# nocturnes, au lieu de 30 s : au pire 3 étapes × (4 s + 8 s), sous les 60 s
 # de gunicorn. Un fichier non supprimé à temps reste en file.
 DELAI_RESEAU = (3, 5)
 
@@ -87,12 +91,18 @@ def _visites(budget):
     return {"rappels": notify.rappeler_visites(budget=budget)}, None
 
 
+def _conclusions(budget):
+    rappels, confirmations = confirmer_conclusions_echues(budget=budget)
+    return {"rappels": rappels, "confirmations": confirmations}, None
+
+
 ETAPES = (
     ("reprise_suppressions", _reprise),
     ("purge_pieces", _purge),
     ("expiration_revenus", _revenus),
     ("expiration_annonces", _annonces),
     ("rappels_visites", _visites),
+    ("confirmation_conclusions", _conclusions),
 )
 
 # Erreurs dont le message est rédigé pour l'exploitant et ne contient aucune
