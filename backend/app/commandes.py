@@ -114,9 +114,11 @@ def confirmer_conclusions():
     location déclarées par une partie et laissées sans réponse par l'autre
     (D8). Sans doublon si la commande est rejouée : à lancer une fois par
     jour, à heure fixe."""
-    rappels, confirmations = confirmer_conclusions_echues()
+    rappels, confirmations, echecs = confirmer_conclusions_echues()
     click.echo(f"{rappels} rappel(s) envoyé(s), {confirmations} location(s) "
-               "confirmée(s) d'office.")
+               f"confirmée(s) d'office, {echecs} en échec.")
+    if echecs:
+        raise SystemExit(1)
 
 
 # ─── Données personnelles ────────────────────────────────────

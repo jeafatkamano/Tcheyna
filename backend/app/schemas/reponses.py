@@ -212,7 +212,9 @@ class Match(Contrat):
     completed_at: str | None
     # Lot 2.5 suite (D8) : conclusion déclarée par une partie, en attente de
     # l'autre. `confirmation_automatique_le` : échéance de la confirmation
-    # d'office, tant que la candidature est acceptée.
+    # d'office, tant que la candidature est acceptée. Les deux autres champs
+    # restent renseignés après la conclusion (et sur une candidature refusée
+    # ou retirée pendant la déclaration) : le client lit `status` d'abord.
     conclusion_declaree_le: str | None
     conclusion_declaree_par: Literal["bailleur", "locataire"] | None
     confirmation_automatique_le: str | None

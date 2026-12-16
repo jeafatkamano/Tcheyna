@@ -227,15 +227,15 @@ def test_retrait_et_refus_restent_possibles_pendant_la_declaration(client, fabri
 def test_rien_avant_la_veille_de_l_echeance(match, bailleur):
     _declaree_il_y_a(match, bailleur, 5)
 
-    assert confirmer_conclusions_echues() == (0, 0)
+    assert confirmer_conclusions_echues() == (0, 0, 0)
     assert _notifs(match.tenant, "conclusion_rappel") == []
 
 
 def test_rappel_unique_la_veille(match, bailleur):
     _declaree_il_y_a(match, bailleur, 6)
 
-    assert confirmer_conclusions_echues() == (1, 0)
-    assert confirmer_conclusions_echues() == (0, 0)
+    assert confirmer_conclusions_echues() == (1, 0, 0)
+    assert confirmer_conclusions_echues() == (0, 0, 0)
 
     (notif,) = _notifs(match.tenant, "conclusion_rappel")
     assert notif.lien == f"/tenant/matches?match={match.id}"
@@ -247,7 +247,7 @@ def test_rappel_unique_la_veille(match, bailleur):
 def test_rappel_au_declarant_locataire_va_au_bailleur(match, bailleur):
     _declaree_il_y_a(match, match.tenant, 6)
 
-    assert confirmer_conclusions_echues() == (1, 0)
+    assert confirmer_conclusions_echues() == (1, 0, 0)
     assert len(_notifs(bailleur, "conclusion_rappel")) == 1
 
 
@@ -256,7 +256,7 @@ def test_confirmation_d_office_a_j_plus_7(fabrique, match, annonce, bailleur):
     _declaree_il_y_a(match, bailleur, 7)
     maintenant = datetime.utcnow()
 
-    assert confirmer_conclusions_echues(maintenant=maintenant) == (0, 1)
+    assert confirmer_conclusions_echues(maintenant=maintenant) == (0, 1, 0)
 
     match = _recharger(match)
     assert match.status == "completed"
@@ -266,7 +266,7 @@ def test_confirmation_d_office_a_j_plus_7(fabrique, match, annonce, bailleur):
     assert len(_notifs(match.tenant, "conclusion_confirmee")) == 1
     assert len(_notifs(bailleur, "conclusion_confirmee")) == 1
     # Rejouer ne refait rien.
-    assert confirmer_conclusions_echues() == (0, 0)
+    assert confirmer_conclusions_echues() == (0, 0, 0)
 
 
 def test_cron_manque_confirmation_sans_rappel_prealable(match, bailleur):
@@ -274,7 +274,7 @@ def test_cron_manque_confirmation_sans_rappel_prealable(match, bailleur):
     # tenue, comme annoncé à la déclaration.
     _declaree_il_y_a(match, bailleur, 9)
 
-    assert confirmer_conclusions_echues() == (0, 1)
+    assert confirmer_conclusions_echues() == (0, 1, 0)
 
 
 @pytest.mark.parametrize("statut", ["rejected", "cancelled"])
@@ -283,7 +283,7 @@ def test_pas_de_confirmation_apres_retrait_ou_refus(match, bailleur, statut):
     match.status = statut
     db.session.commit()
 
-    assert confirmer_conclusions_echues() == (0, 0)
+    assert confirmer_conclusions_echues() == (0, 0, 0)
     assert _recharger(match).status == statut
 
 
@@ -292,7 +292,7 @@ def test_pas_de_confirmation_apres_contestation(client, match, bailleur, entetes
     _contester(client, entetes, match, match.tenant)
 
     assert confirmer_conclusions_echues(
-        maintenant=datetime.utcnow() + timedelta(days=8)) == (0, 0)
+        maintenant=datetime.utcnow() + timedelta(days=8)) == (0, 0, 0)
     assert _recharger(match).status == "accepted"
 
 
@@ -302,11 +302,46 @@ def test_budget_epuise_le_reste_attend(fabrique, annonce, bailleur):
     for match in matches:
         _declaree_il_y_a(match, bailleur, 8)
 
-    assert confirmer_conclusions_echues(budget=Budget(0)) == (0, 0)
+    assert confirmer_conclusions_echues(budget=Budget(0)) == (0, 0, 0)
     assert all(_recharger(m).status == "accepted" for m in matches)
 
     # La première confirmée met l'annonce en `matched` et écarte l'autre.
-    assert confirmer_conclusions_echues() == (0, 1)
+    assert confirmer_conclusions_echues() == (0, 1, 0)
+
+
+def test_une_candidature_en_erreur_ne_bloque_pas_les_suivantes(fabrique, annonce, bailleur,
+                                                                 monkeypatch):
+    from app.routes import matches as routes_matches
+
+    premiere, seconde = (fabrique.match(fabrique.locataire(), fabrique.annonce(bailleur),
+                                        status="accepted") for _ in range(2))
+    _declaree_il_y_a(premiere, bailleur, 9)
+    _declaree_il_y_a(seconde, bailleur, 8)
+    vraie = routes_matches.confirmer_conclusion
+
+    def capricieuse(match, maintenant):
+        if match.id == premiere.id:
+            raise RuntimeError("panne simulée")
+        return vraie(match, maintenant)
+
+    monkeypatch.setattr(routes_matches, "confirmer_conclusion", capricieuse)
+
+    assert confirmer_conclusions_echues() == (0, 1, 1)
+    assert _recharger(premiere).status == "accepted"
+    assert _recharger(seconde).status == "completed"
+
+
+def test_annonce_retiree_reste_retiree_a_la_confirmation(client, match, annonce, bailleur,
+                                                         entetes):
+    _declaree_il_y_a(match, bailleur, 7)
+    assert client.put(f"/api/listings/{annonce.id}/retirer",
+                      headers=entetes(bailleur)).status_code == 200
+
+    assert confirmer_conclusions_echues() == (0, 1, 0)
+
+    retiree = db.session.get(Listing, annonce.id)
+    assert (retiree.status, retiree.is_visible) == ("closed", False)
+    assert _recharger(match).status == "completed"
 
 
 def test_commande_flask(app, match, bailleur):
@@ -315,7 +350,8 @@ def test_commande_flask(app, match, bailleur):
     resultat = app.test_cli_runner().invoke(args=["candidatures", "confirmer-conclusions"])
 
     assert resultat.exit_code == 0
-    assert "0 rappel(s) envoyé(s), 1 location(s) confirmée(s) d'office." in resultat.output
+    assert ("0 rappel(s) envoyé(s), 1 location(s) confirmée(s) d'office, 0 en échec."
+            in resultat.output)
     assert _recharger(match).status == "completed"
 
 
@@ -365,5 +401,5 @@ def test_locations_conclues_avant_le_lot_inchangees(client, fabrique, locataire,
     assert corps["conclusion_declaree_par"] is None
     assert corps["conclusion_declaree_le"] is None
     assert corps["confirmation_automatique_le"] is None
-    assert confirmer_conclusions_echues() == (0, 0)
+    assert confirmer_conclusions_echues() == (0, 0, 0)
     assert _avis(client, entetes, locataire, ancienne).status_code == 201

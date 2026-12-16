@@ -12,7 +12,7 @@ l'accepte (`routes.payments._confirmer` → `accepter_candidature`).
 """
 from datetime import datetime, timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import select
 
 from app import db
@@ -443,7 +443,11 @@ def confirmer_conclusion(match, maintenant):
     vérifié qu'elle est acceptée avec une conclusion déclarée."""
     match.status = "completed"
     match.completed_at = maintenant
-    match.listing.status = "matched"
+    # Une annonce retirée entre-temps par son propriétaire (« closed »,
+    # invisible) le reste : la passer « matched » la remettrait en vue.
+    # La candidature conclue suffit à la dire conclue (`listings._conclue`).
+    if match.listing.status == "active":
+        match.listing.status = "matched"
 
     # Les autres candidats sont libérés plutôt que laissés sans réponse.
     autres = Match.query.filter(Match.listing_id == match.listing_id,
@@ -540,7 +544,7 @@ def contester_conclusion(current_user, match_id):
 
 def confirmer_conclusions_echues(maintenant=None, budget=None):
     """Rappelle, puis confirme d'office, les conclusions laissées sans
-    réponse. Retourne (rappels envoyés, conclusions confirmées).
+    réponse. Retourne (rappels envoyés, conclusions confirmées, échecs).
 
     Faite pour la tâche nocturne et `flask candidatures confirmer-conclusions` :
       • rappel : dès la veille de l'échéance (déclaration + 6 jours), une seule
@@ -548,6 +552,9 @@ def confirmer_conclusions_echues(maintenant=None, budget=None):
       • confirmation : à l'échéance (déclaration + 7 jours). La candidature est
         relue sous verrou : une contestation, un retrait ou un refus arrivés
         depuis la lecture l'emportent.
+
+    Une candidature en erreur est annulée (rollback), journalisée et comptée
+    en échec : elle ne bloque pas les suivantes.
 
     `budget` (tâches nocturnes, lot 1.25) épuisé : les candidatures
     restantes attendent le passage suivant."""
@@ -561,16 +568,22 @@ def confirmer_conclusions_echues(maintenant=None, budget=None):
               .with_entities(Match.id)
               .all())
 
-    rappels = confirmations = 0
+    rappels = confirmations = echecs = 0
     for (match_id,) in echues:
         if budget is not None and not budget.reste():
             break
-        resultat = _traiter_conclusion_echue(match_id, maintenant)
+        try:
+            resultat = _traiter_conclusion_echue(match_id, maintenant)
+        except Exception:  # une candidature ne doit pas bloquer les suivantes
+            db.session.rollback()
+            current_app.logger.exception("Confirmation de la conclusion %s en échec", match_id)
+            echecs += 1
+            continue
         if resultat == "rappel":
             rappels += 1
         elif resultat == "confirmee":
             confirmations += 1
-    return rappels, confirmations
+    return rappels, confirmations, echecs
 
 
 def _traiter_conclusion_echue(match_id, maintenant):

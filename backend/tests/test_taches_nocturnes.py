@@ -143,7 +143,8 @@ def test_bon_jeton_lance_toutes_les_etapes_dans_l_ordre(client, jeton, supabase,
     assert etapes["expiration_annonces"]["compteurs"] == {"relances": 0, "retraits": 0}
     assert etapes["rappels_visites"]["compteurs"] == {"rappels": 2}
     assert etapes["confirmation_conclusions"]["compteurs"] == {"rappels": 0,
-                                                               "confirmations": 0}
+                                                               "confirmations": 0,
+                                                               "en_echec": 0}
 
     assert sorted(a["url"] for a in supabase.suppressions) == [
         f"{OBJETS}tcheyna-documents/documents/ancien.png",

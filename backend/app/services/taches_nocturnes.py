@@ -92,8 +92,9 @@ def _visites(budget):
 
 
 def _conclusions(budget):
-    rappels, confirmations = confirmer_conclusions_echues(budget=budget)
-    return {"rappels": rappels, "confirmations": confirmations}, None
+    rappels, confirmations, echecs = confirmer_conclusions_echues(budget=budget)
+    erreur = f"{echecs} conclusion(s) en échec" if echecs else None
+    return {"rappels": rappels, "confirmations": confirmations, "en_echec": echecs}, erreur
 
 
 ETAPES = (
