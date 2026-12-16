@@ -117,6 +117,15 @@ révision qui crée une table doit désormais activer le RLS elle-même
 (seulement si `op.get_context().dialect.name == "postgresql"`) : la CI et
 tests/test_migrations_rls.py échouent sinon.
 
+Révision b1e4a7c9d203 (lot 1.14) : `users.phone` n'est plus unique que
+parmi les numéros vérifiés (index partiel `uq_users_phone_verifie`,
+`WHERE phone_verified`) ; `ix_users_phone` redevient un index simple. Aucune
+donnée modifiée à la montée. Le retour arrière retire d'abord le numéro des
+comptes non vérifiés qui le partagent avec un autre (le compte vérifié, à
+défaut le plus ancien, le garde), puis rétablit l'unicité totale. Vérifiée
+sur PostgreSQL 16 (montée, `flask db check`, doublon vérifié refusé, retour
+arrière avec doublons).
+
 
 2. Nouvelle base (développement, CI, nouvel environnement)
 ---------------------------------------------------------
