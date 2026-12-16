@@ -287,8 +287,8 @@ stateDiagram-v2
     en_attente --> expire : 10 minutes écoulées
 ```
 
-- **Envoi** : `POST /api/auth/send-otp` (`routes/auth.py:send_otp`), utilisateur connecté, ligne du compte verrouillée. Numéro normalisé (`normaliser_phone`, `+224` par défaut) et contrôlé (`PHONE_RE`, 400). Téléphone déjà vérifié : 200 sans envoi. Anti-spam 60 s, 5 codes par compte et 5 par numéro sur 24 h glissantes, comptés en base (429 avec `reessayer_dans`). Numéro d'un autre compte : 409. SMS par le premier fournisseur qui réussit (`services/sms.py` : Nimba SMS, Orange SMS API Guinée, Africa's Talking ; lot 1.27). SMS parti : les codes précédents non utilisés passent `is_used`. Aucun SMS parti : en production (`SMS_OBLIGATOIRE`), 503 et le code est supprimé (il ne compte pas dans les quotas) ; en `DEBUG`, la réponse contient `debug_code`.
-- **Vérification** : `POST /api/auth/verify-otp` (`routes/auth.py:verify_otp`). Dernier code non utilisé ; essai décompté avant la comparaison par un `UPDATE` conditionnel ; comparaison à temps constant ; consommation atomique. Erreurs : aucun code ou code sans empreinte, expiré, incorrect ou déjà utilisé : 400 ; essais épuisés : 429 et code grillé ; numéro du compte changé depuis l'envoi : 409. Succès : `phone_verified`, niveau recalculé, score du passeport recalculé.
+- **Envoi** : `POST /api/auth/send-otp` (`routes/auth.py:send_otp`), utilisateur connecté, ligne du compte verrouillée. Numéro normalisé (`normaliser_phone`, `+224` par défaut) et contrôlé (`PHONE_RE`, 400). Téléphone déjà vérifié : 200 sans envoi. Anti-spam 60 s, 5 codes par compte et 5 par numéro sur 24 h glissantes, comptés en base (429 avec `reessayer_dans`). Numéro vérifié par un autre compte : 409, même s'il est déjà celui du compte (lot 1.14 ; un numéro seulement déclaré ailleurs ne bloque pas). SMS par le premier fournisseur qui réussit (`services/sms.py` : Nimba SMS, Orange SMS API Guinée, Africa's Talking ; lot 1.27). SMS parti : les codes précédents non utilisés passent `is_used`. Aucun SMS parti : en production (`SMS_OBLIGATOIRE`), 503 et le code est supprimé (il ne compte pas dans les quotas) ; en `DEBUG`, la réponse contient `debug_code`.
+- **Vérification** : `POST /api/auth/verify-otp` (`routes/auth.py:verify_otp`). Dernier code non utilisé ; essai décompté avant la comparaison par un `UPDATE` conditionnel ; comparaison à temps constant ; consommation atomique. Erreurs : aucun code ou code sans empreinte, expiré, incorrect ou déjà utilisé : 400 ; essais épuisés : 429 et code grillé ; numéro du compte changé depuis l'envoi : 409 ; numéro vérifié entre-temps par un autre compte (index `uq_users_phone_verifie`) : 409. Succès : `phone_verified`, numéro retiré des autres comptes qui ne faisaient que le déclarer (lot 1.14), niveau recalculé, score du passeport recalculé.
 
 > [!NOTE]
 > **Changements en PR (non mergés)**
@@ -317,13 +317,13 @@ Légende de la colonne Accès : **public** (sans jeton), **public+** (jeton facu
 
 | Méthode et chemin | Accès | Corps | Réponses notables | Débit | Fonction |
 |---|---|---|---|---|---|
-| `POST /register` | public | `Inscription` | 201 avec jetons ; 400 téléphone invalide ; 409 e-mail ou téléphone pris | 5/h par IP | `register` |
+| `POST /register` | public | `Inscription` | 201 avec jetons ; 400 téléphone invalide ; 409 e-mail pris, ou téléphone vérifié par un autre compte (lot 1.14) | 5/h par IP | `register` |
 | `POST /login` | public | `Connexion` | 401 identifiants incorrects (temps égalisé) ; 403 compte désactivé | 10/15 min par IP + e-mail, échecs seulement | `login` |
 | `POST /refresh` | jeton de rafraîchissement | — | 401 compte introuvable ; 403 désactivé | — | `refresh` |
 | `GET /me` | connecté | — | profil privé, `niveau`, `prochain_niveau` | — | `me` |
 | `PUT /password` | connecté | `ChangementMotDePasse` | 422 `mot_de_passe_incorrect` (et non 401) ; 200 avec nouveaux jetons, autres sessions révoquées | — | `change_password` |
-| `POST /send-otp` | connecté | `EnvoiOTP` | 400 ; 409 numéro d'un autre compte ; 429 (voir 1.7) | quotas en base | `send_otp` |
-| `POST /verify-otp` | connecté | `VerificationOTP` | 400 ; 409 ; 429 essais épuisés | — | `verify_otp` |
+| `POST /send-otp` | connecté | `EnvoiOTP` | 400 ; 409 numéro vérifié par un autre compte ; 429 (voir 1.7) | quotas en base | `send_otp` |
+| `POST /verify-otp` | connecté | `VerificationOTP` | 400 ; 409 numéro changé ou vérifié ailleurs ; 429 essais épuisés | — | `verify_otp` |
 | `GET /niveaux` | public | — | grille `TRUST_LEVELS` | — | `niveaux` |
 
 #### `users` (`/api/users`)
@@ -488,11 +488,11 @@ Légende de la colonne Accès : **public** (sans jeton), **public+** (jeton facu
 
 - **Couloirs et socle partagé** : `docs/agents/LANES.md`. Une API qui change : la PR backend d'abord (changement additif, spécification à jour), la PR web ensuite avec « Dépend de #n ». #50 (qui remplace #18) y ajoute au socle `schemas/reponses.py`, `openapi.py`, `backend/openapi.json` et `frontend/src/api/schema.gen.ts`.
 - **Migrations**. Source de ces règles : la consigne de Kamano du 20/10/2026, qui n'est écrite nulle part dans le dépôt. `LANES.md` n'a pas de section dédiée. `backend/migrations/README` ne décrit que la mise en œuvre technique ; seule la règle du RLS y est reprise, par #19.
-  - une seule tête Alembic, une seule migration ouverte à la fois. Tête sur `main` et en production (27/10/2026) : `4506c18d7fd6` (chaîne `d5a017c5d0f3` → `3b8e2c41f7a9` → `7c4f1d2e9a6b` → `694ce1497b2e` → `4506c18d7fd6`, RLS sur toutes les tables) ;
+  - une seule tête Alembic, une seule migration ouverte à la fois. Tête sur `main` et en production (27/10/2026) : `4506c18d7fd6` (chaîne `d5a017c5d0f3` → `3b8e2c41f7a9` → `7c4f1d2e9a6b` → `694ce1497b2e` → `4506c18d7fd6`, RLS sur toutes les tables). Lot 1.14 en PR : `b1e4a7c9d203` (numéro unique parmi les seuls vérifiés) ;
   - révision additive, compatible avec le code déjà en production ;
   - toute nouvelle table active le RLS dans sa révision (`ALTER TABLE … ENABLE ROW LEVEL SECURITY`), seulement si `op.get_context().dialect.name == "postgresql"`. La CI et `backend/tests/test_migrations_rls.py` échouent sinon ;
   - le corps de la PR donne le SQL à appliquer en production **avant** le merge (sortie de `flask db upgrade <précédente>:<nouvelle> --sql`, dialecte PostgreSQL) et une requête de contrôle en lecture seule (`SELECT version_num FROM alembic_version;`) ; titre préfixé `[MIGRATION]`.
-- **Migrations à venir, une à la fois, dans cet ordre (consigne du 27/10/2026)** : 1.14 unicité de `users.phone` parmi les numéros vérifiés ; 2.5 suite, conclusion confirmée ; 2.7 suite, confirmation de visite ; 2.6 signalements ; 2.9 reçu de caution ; 3.2 compteur de vues ; 3.4 clé d'idempotence ; 3.7 notifications push. 3.6 (journal d'événements) attend le PRD. 2.13 (délai de 14 jours des annonces de bailleurs non vérifiés) sort de cette file le 15/12/2026 : la date de relance est tenue par le journal `verifications`, sans colonne nouvelle. Pistes encore sans lot : dépôt de la pièce d'identité d'un bailleur (#31) ; index sur `otp_codes.created_at` et empreinte du numéro (#21).
+- **Migrations à venir, une à la fois, dans cet ordre (consigne du 27/10/2026)** : 1.14 unicité (`b1e4a7c9d203`, mergée le 16/12/2026) de `users.phone` parmi les numéros vérifiés ; 2.5 suite, conclusion confirmée ; 2.7 suite, confirmation de visite ; 2.6 signalements ; 2.9 reçu de caution ; 3.2 compteur de vues ; 3.4 clé d'idempotence ; 3.7 notifications push. 3.6 (journal d'événements) attend le PRD. 2.13 (délai de 14 jours des annonces de bailleurs non vérifiés) sort de cette file le 15/12/2026 : la date de relance est tenue par le journal `verifications`, sans colonne nouvelle. Pistes encore sans lot : dépôt de la pièce d'identité d'un bailleur (#31) ; index sur `otp_codes.created_at` et empreinte du numéro (#21).
 - **Matrice d'accès** : toutes les règles « qui voit quoi » vivent dans `services/acces.py` : passeport complet (le locataire, l'admin) ou public (un bailleur qui a reçu une candidature `pending`, `accepted` ou `completed`) ; adresse exacte (propriétaire, admin, locataire dont la candidature est `accepted` ou `completed`) ; annonce retirée (propriétaire, admin, candidats). Les sérialisations masquent par défaut (`models.py:Listing.to_dict`).
 
 ### 3.3 Tâches planifiées et commandes `flask`
