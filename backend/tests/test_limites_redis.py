@@ -214,8 +214,8 @@ def test_empreinte_stable_normalisee_et_distincte(app):
         assert auth._empreinte_limite(None) == ""
 
 
-def test_empreinte_depend_de_la_cle_secrete(app):
+def test_empreinte_depend_de_la_cle_secrete(app, monkeypatch):
     with app.test_request_context():
         avant = auth._empreinte_limite("+224622529252")
-        app.config["SECRET_KEY"] = "une-autre-cle"
+        monkeypatch.setitem(app.config, "SECRET_KEY", "une-autre-cle")
         assert auth._empreinte_limite("+224622529252") != avant
