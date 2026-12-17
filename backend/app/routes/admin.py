@@ -65,6 +65,16 @@ def _stockage_limites_joignable() -> bool:
         return False
 
 
+def _consequence_limites(schema: str, joignable: bool) -> str | None:
+    if not joignable:
+        return ("Stockage des limites injoignable : chaque worker compte en mémoire "
+                "(repli), les limites restent appliquées mais ne sont plus partagées.")
+    if schema == "memory":
+        return ("Compteurs en mémoire, propres à chaque worker et remis à zéro à "
+                "chaque redémarrage : brancher Redis Upstash (RUNBOOK §14).")
+    return None
+
+
 # ─── GET /api/admin/diagnostic ───────────────────────────────
 
 @admin_bp.route("/diagnostic", methods=["GET"])
@@ -86,6 +96,7 @@ def diagnostic(current_user):
     stockage_pret, consequence = stockage.verifier_acces()
     fournisseurs_sms = sms.fournisseurs_configures()
 
+    stockage_limites = current_app.config.get("RATELIMIT_STORAGE_URI", "").split("://")[0]
     limites_joignable = _stockage_limites_joignable()
     return jsonify({
         "stockage": {
@@ -136,13 +147,9 @@ def diagnostic(current_user):
             "cf_connecting_ip_present": "CF-Connecting-IP" in request.headers,
             # Schéma seulement (« rediss », « memory ») : l'URI porte le
             # jeton Upstash et ne sort jamais de la configuration.
-            "limites_stockage": current_app.config.get("RATELIMIT_STORAGE_URI", "").split("://")[0],
+            "limites_stockage": stockage_limites,
             "limites_joignable": limites_joignable,
-            "limites_consequence": (
-                None if limites_joignable else
-                "Stockage des limites injoignable : chaque worker compte en mémoire "
-                "(repli), les limites restent appliquées mais ne sont plus partagées."
-            ),
+            "limites_consequence": _consequence_limites(stockage_limites, limites_joignable),
         },
     }), 200
 

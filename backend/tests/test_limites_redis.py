@@ -61,6 +61,9 @@ def app_redis_injoignable(tmp_path, monkeypatch):
         db.session.remove()
         db.drop_all()
         db.engine.dispose()
+    # L'état « stockage en panne » vit sur le limiteur global : il ne doit pas
+    # suivre le test suivant.
+    limiter._storage_dead = False
 
 
 def test_redis_injoignable_options_et_stockage(app_redis_injoignable):
@@ -68,7 +71,7 @@ def test_redis_injoignable_options_et_stockage(app_redis_injoignable):
     assert limiter.storage.check() is False
 
 
-def test_redis_injoignable_la_connexion_repond_et_reste_limitee(app_redis_injoignable):
+def test_redis_injoignable_la_connexion_repond_et_reste_limitee(app_redis_injoignable, caplog):
     client = app_redis_injoignable.test_client()
     quota = int(auth.LIMITE_CONNEXION.split()[0])
 
@@ -81,6 +84,8 @@ def test_redis_injoignable_la_connexion_repond_et_reste_limitee(app_redis_injoig
     bloquee = _connexion(client, "personne@exemple.test")
     assert bloquee.status_code == 429
     assert bloquee.get_json()["error"].startswith("Trop de tentatives.")
+    # Les journaux de la panne ne citent pas l'URI (elle porterait le mot de passe).
+    assert "127.0.0.1:1" not in caplog.text
 
 
 # ─── Diagnostic ──────────────────────────────────────────────
@@ -89,6 +94,19 @@ def test_diagnostic_stockage_memoire_joignable(client, admin, entetes):
     reseau = client.get("/api/admin/diagnostic", headers=entetes(admin)).get_json()["reseau"]
 
     assert reseau["limites_stockage"] == "memory"
+    assert reseau["limites_joignable"] is True
+    # Mode dépannage : le diagnostic le rappelle.
+    assert "propres à chaque worker" in reseau["limites_consequence"]
+
+
+def test_diagnostic_redis_joignable_sans_consequence(client, admin, entetes, app, monkeypatch):
+    monkeypatch.setitem(app.config, "RATELIMIT_STORAGE_URI",
+                        "rediss://default:jeton@exemple.upstash.io:6379")
+    monkeypatch.setattr(limiter.storage, "check", lambda: True)
+
+    reseau = client.get("/api/admin/diagnostic", headers=entetes(admin)).get_json()["reseau"]
+
+    assert reseau["limites_stockage"] == "rediss"
     assert reseau["limites_joignable"] is True
     assert reseau["limites_consequence"] is None
 
@@ -137,6 +155,27 @@ def test_production_en_memoire_avertit(env_production, monkeypatch, caplog):
 def test_production_avec_redis_sans_avertissement(env_production, monkeypatch, caplog):
     monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI",
                         "rediss://default:jeton@exemple.upstash.io:6379")
+
+    with caplog.at_level(logging.WARNING, logger="tcheyna.config"):
+        ProductionConfig()
+
+    assert not [r for r in caplog.records if r.name == "tcheyna.config"]
+
+
+def test_production_redis_distant_sans_tls_avertit(env_production, monkeypatch, caplog):
+    uri = "redis://default:mot-de-passe-secret@exemple.upstash.io:6379"
+    monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI", uri)
+
+    with caplog.at_level(logging.WARNING, logger="tcheyna.config"):
+        ProductionConfig()
+
+    messages = [r.getMessage() for r in caplog.records if r.name == "tcheyna.config"]
+    assert any("sans TLS" in m for m in messages)
+    assert "mot-de-passe-secret" not in caplog.text
+
+
+def test_production_redis_local_sans_tls_accepte(env_production, monkeypatch, caplog):
+    monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI", "redis://localhost:6379/0")
 
     with caplog.at_level(logging.WARNING, logger="tcheyna.config"):
         ProductionConfig()

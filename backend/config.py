@@ -8,6 +8,7 @@ poste de développement, jamais pour la production.
 import logging
 import os
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -186,6 +187,9 @@ OPTIONS_REDIS_LIMITES = {
 }
 
 
+HOTES_LOCAUX = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
 def options_stockage_limites(uri: str) -> dict:
     """Options du stockage des limites : les délais Redis pour une URI
     `redis://` ou `rediss://`, rien pour `memory://` (qui refuserait des
@@ -262,11 +266,20 @@ class ProductionConfig(Config):
 
         # Limites de débit (lot A) : `memory://` reste accepté (dépannage
         # documenté, RUNBOOK §14), mais la production doit compter dans Redis.
-        if not self.RATELIMIT_STORAGE_URI.startswith(("redis://", "rediss://")):
-            logging.getLogger("tcheyna.config").warning(
+        uri = self.RATELIMIT_STORAGE_URI
+        journal = logging.getLogger("tcheyna.config")
+        if not uri.startswith(("redis://", "rediss://")):
+            journal.warning(
                 "RATELIMIT_STORAGE_URI n'est pas un Redis : chaque worker compte "
                 "ses propres limites de débit, remises à zéro à chaque "
                 "redémarrage (RUNBOOK §14)."
+            )
+        elif uri.startswith("redis://") and urlparse(uri).hostname not in HOTES_LOCAUX:
+            # Sans TLS, le mot de passe Redis circulerait en clair sur Internet.
+            # Le message ne cite jamais l'URI (elle porte le mot de passe).
+            journal.warning(
+                "RATELIMIT_STORAGE_URI vise un Redis distant sans TLS : utilisez "
+                "le schéma rediss:// (RUNBOOK §14)."
             )
 
 

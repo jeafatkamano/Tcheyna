@@ -727,23 +727,33 @@ redémarrage.
    `X-RateLimit-Remaining` baisse d'une unité à chaque fois, sans jamais
    remonter, même si les deux requêtes tombent sur des workers différents.
 4. Upstash → **Data Browser** : des clés `LIMITS:LIMITER/tcheyna/…`
-   apparaissent, puis expirent seules (au plus 24 h).
+   apparaissent, puis expirent seules à la fin de leur fenêtre.
+
+En `memory://` (dépannage), le diagnostic donne `limites_joignable: true`
+et une `limites_consequence` qui rappelle que les compteurs sont par worker.
 
 ### d) Budget et vie privée
 
-- Le plan gratuit d'Upstash compte 500 000 commandes par mois. Une requête
-  limitée en coûte environ 3 (fenêtre glissante), et seules les routes
-  d'authentification et le rappel CinetPay sont limités : on reste très en
-  dessous à ce trafic. Le tableau de bord d'Upstash affiche la consommation.
-- Les clés contiennent l'IP, et pour la connexion l'e-mail ou le numéro de
-  téléphone essayé. Ils restent chez Upstash le temps de la fenêtre, au plus
-  24 h, puis expirent.
+- Le plan gratuit d'Upstash compte 500 000 commandes par mois. Seules les
+  routes d'authentification, le rappel CinetPay et la route des tâches de nuit
+  sont limitées. Une connexion vérifie 3 à 4 limites, chacune par un script
+  Lua (fenêtre glissante) : quelques commandes par requête, très en dessous du
+  quota à ce trafic. **À contrôler la première semaine** dans le tableau de
+  bord d'Upstash (onglet Usage) : la façon dont Upstash compte un script n'a
+  pas été mesurée.
+- Les clés contiennent l'IP, et pour la connexion et la
+  réinitialisation, l'e-mail ou le numéro de téléphone essayé. Une clé qui
+  porte un e-mail ou un numéro expire en **1 h au plus** ; une clé qui ne
+  porte qu'une IP, en 24 h au plus (route des tâches de nuit).
 
 ### e) Panne d'Upstash
 
 - L'API **ne tombe pas** : flask-limiter compte alors en mémoire (repli
   automatique), puis revient à Redis dès qu'il répond. Le diagnostic montre
   `limites_joignable: false`.
+- La première requête limitée après le début de la panne peut être ralentie
+  d'environ 1 s (délai de connexion) ; ensuite, Redis n'est réessayé qu'à
+  intervalles croissants.
 - Panne longue, ou pour couper Upstash : remettre
   `RATELIMIT_STORAGE_URI = memory://` dans Render. Il n'y a aucune donnée à
   migrer, ce ne sont que des compteurs.
