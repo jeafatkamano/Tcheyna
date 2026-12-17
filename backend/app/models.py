@@ -63,10 +63,21 @@ AUTEURS_POSITIFS_NIVEAU_4 = 3
 
 class User(db.Model):
     __tablename__ = "users"
+    __table_args__ = (
+        # Lot 1.14 : un numéro n'appartient qu'à un compte qui l'a prouvé par
+        # OTP. Un numéro seulement déclaré (inscription, faute de frappe,
+        # numéro d'un tiers) ne bloque plus son vrai titulaire ; deux comptes
+        # vérifiés ne partagent jamais un numéro, sans quoi la connexion par
+        # téléphone (lot 3.8) et le mot de passe oublié par SMS désigneraient
+        # deux comptes.
+        db.Index("uq_users_phone_verifie", "phone", unique=True,
+                 postgresql_where=db.text("phone_verified"),
+                 sqlite_where=db.text("phone_verified")),
+    )
 
     id            = db.Column(db.String(36), primary_key=True, default=generate_uuid)
     email         = db.Column(db.String(120), unique=True, nullable=False, index=True)
-    phone         = db.Column(db.String(20),  unique=True, nullable=True, index=True)
+    phone         = db.Column(db.String(20),  nullable=True, index=True)
     password_hash = db.Column(db.String(256), nullable=False)
 
     # Identité
