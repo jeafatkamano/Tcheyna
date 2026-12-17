@@ -77,6 +77,11 @@ class OrigineCloudflare:
             ip = _ip_valide(environ.get(EN_TETE_IP_CLOUDFLARE))
             if ip:
                 environ["REMOTE_ADDR"] = ip
+            else:
+                # Sans lui, les clients partagent l'IP de sortie de Cloudflare
+                # comme clé de limite : à signaler, sans la valeur reçue.
+                journal.warning("Jeton d'origine valide sans CF-Connecting-IP lisible : %s",
+                                environ.get("PATH_INFO", ""))
             return self.application(environ, start_response)
 
         chemin = environ.get("PATH_INFO", "")

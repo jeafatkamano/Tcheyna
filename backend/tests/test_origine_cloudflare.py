@@ -244,3 +244,18 @@ def test_production_off_sans_jeton_accepte(env_production, monkeypatch):
     monkeypatch.setattr(ProductionConfig, "ORIGINE_VERROU", "off")
     monkeypatch.setattr(ProductionConfig, "ORIGINE_JETONS", "")
     ProductionConfig()
+
+
+def test_production_mode_normalise(env_production, monkeypatch):
+    monkeypatch.setenv("ORIGINE_VERROU", " Bloquer ")
+    monkeypatch.setenv("ORIGINE_JETONS", JETON)
+    import importlib
+
+    import config
+    try:
+        importlib.reload(config)
+        assert config.ProductionConfig().ORIGINE_VERROU == "bloquer"
+    finally:
+        monkeypatch.delenv("ORIGINE_VERROU")
+        monkeypatch.delenv("ORIGINE_JETONS")
+        importlib.reload(config)
