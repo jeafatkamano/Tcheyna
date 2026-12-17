@@ -133,7 +133,8 @@ def test_bon_jeton_lance_toutes_les_etapes_dans_l_ordre(client, jeton, supabase,
     assert corps["ok"] is True
     assert [e["etape"] for e in corps["etapes"]] == [
         "reprise_suppressions", "purge_pieces", "expiration_revenus",
-        "masquage_telephone", "expiration_annonces", "rappels_visites"]
+        "masquage_telephone", "expiration_annonces", "rappels_visites",
+        "confirmation_conclusions"]
     etapes = _etapes(reponse)
     assert all(e["ok"] and e["complete"] and e["erreur"] is None for e in etapes.values())
     assert etapes["reprise_suppressions"]["compteurs"] == {"supprimes": 1, "en_echec": 0,
@@ -143,6 +144,9 @@ def test_bon_jeton_lance_toutes_les_etapes_dans_l_ordre(client, jeton, supabase,
     assert etapes["masquage_telephone"]["compteurs"] == {"relances": 0, "masquages": 0}
     assert etapes["expiration_annonces"]["compteurs"] == {"relances": 0, "retraits": 0}
     assert etapes["rappels_visites"]["compteurs"] == {"rappels": 2}
+    assert etapes["confirmation_conclusions"]["compteurs"] == {"rappels": 0,
+                                                               "confirmations": 0,
+                                                               "en_echec": 0}
 
     assert sorted(a["url"] for a in supabase.suppressions) == [
         f"{OBJETS}tcheyna-documents/documents/ancien.png",

@@ -734,8 +734,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Marque la location comme conclue : l'annonce sort du marché et les deux */
+        /** Déclare la location conclue, ou confirme la déclaration de l'autre partie */
         put: operations["matches_conclure_location"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matches/{match_id}/contester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** La partie qui n'a pas déclaré la conclusion la conteste : la */
+        put: operations["matches_contester_conclusion"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1780,6 +1797,9 @@ export interface components {
             score_compatibilite: number | null;
             visite_date: string | null;
             completed_at: string | null;
+            conclusion_declaree_le: string | null;
+            conclusion_declaree_par: ("bailleur" | "locataire") | null;
+            confirmation_automatique_le: string | null;
             commission: number;
             conversation_id: string | null;
             created_at: string | null;
@@ -3186,6 +3206,29 @@ export interface operations {
         };
     };
     matches_conclure_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            401: components["responses"]["NonAuthentifie"];
+            403: components["responses"]["Interdit"];
+            404: components["responses"]["Introuvable"];
+            /** @description Succès */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    matches_contester_conclusion: {
         parameters: {
             query?: never;
             header?: never;

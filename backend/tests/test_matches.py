@@ -102,10 +102,11 @@ def test_candidature_illisible_par_un_tiers(client, fabrique, match, entetes):
     assert client.get(f"/api/matches/{match.id}", headers=entetes(tiers)).status_code == 404
 
 
-def test_conclusion_libere_les_autres_candidats(client, fabrique, match, annonce, bailleur, entetes):
+def test_conclusion_libere_les_autres_candidats(client, fabrique, match, annonce, bailleur,
+                                                conclure):
     autre = fabrique.match(fabrique.locataire(), annonce)
 
-    reponse = client.put(f"/api/matches/{match.id}/conclure", headers=entetes(bailleur))
+    reponse = conclure(match, bailleur)
 
     assert reponse.status_code == 200
     assert match.status == "completed"

@@ -96,15 +96,14 @@ def test_envoi_refuse_apres_retrait_de_la_candidature(client, match, locataire, 
 
 
 def test_autres_candidats_fermes_quand_la_location_est_conclue(client, fabrique, annonce,
-                                                               bailleur, entetes):
+                                                               bailleur, entetes, conclure):
     """Conclure une location refuse les autres candidatures acceptées : leurs
     conversations se ferment avec elles, celle du locataire retenu reste ouverte."""
     retenu_locataire = fabrique.locataire()
     retenu = fabrique.match(retenu_locataire, annonce, status="accepted")
     ecarte_locataire = fabrique.locataire()
     ecarte = fabrique.match(ecarte_locataire, annonce, status="accepted")
-    assert client.put(f"/api/matches/{retenu.id}/conclure",
-                      headers=entetes(bailleur)).status_code == 200
+    assert conclure(retenu, bailleur).status_code == 200
 
     reponse = _envoyer(client, entetes, ecarte_locataire, ecarte.conversation.id)
     assert reponse.status_code == 409

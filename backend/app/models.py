@@ -117,7 +117,8 @@ class User(db.Model):
 
     # Relations
     listings         = db.relationship("Listing", back_populates="landlord", lazy="dynamic")
-    matches          = db.relationship("Match", back_populates="tenant", lazy="dynamic")
+    matches          = db.relationship("Match", back_populates="tenant", lazy="dynamic",
+                                       foreign_keys="Match.tenant_id")
     passport         = db.relationship("TenantPassport", back_populates="tenant", uselist=False)
     favorites        = db.relationship("Favorite", back_populates="user", lazy="dynamic",
                                        cascade="all, delete-orphan")
@@ -481,6 +482,11 @@ class Listing(db.Model):
 MATCH_STATUSES = ("pending", "accepted", "rejected", "completed", "cancelled")
 
 
+# Lot 2.5 suite (D8) : une conclusion déclarée par une partie et laissée sans
+# réponse par l'autre est confirmée d'office après ce délai (tâche nocturne).
+DELAI_CONFIRMATION_CONCLUSION = timedelta(days=7)
+
+
 class Match(db.Model):
     __tablename__ = "matches"
     __table_args__ = (
@@ -498,12 +504,25 @@ class Match(db.Model):
     score_compatibilite = db.Column(db.Integer, nullable=True)
 
     visite_date  = db.Column(db.DateTime, nullable=True)
+    # Lot 2.5 suite (D8) : date de la CONFIRMATION de la conclusion par la
+    # seconde partie (ou d'office à J+7). Le délai d'avis part de là.
     completed_at = db.Column(db.DateTime, nullable=True)
+
+    # Conclusion déclarée par une partie, en attente de l'autre. Les trois
+    # colonnes sont remplies ensemble à la déclaration et vidées ensemble à
+    # la contestation ; elles restent renseignées une fois la location
+    # conclue (trace de qui a déclaré).
+    conclusion_declaree_par = db.Column(
+        db.String(36),
+        db.ForeignKey("users.id", name="fk_matches_conclusion_declaree_par_users"),
+        nullable=True)
+    conclusion_declaree_le  = db.Column(db.DateTime, nullable=True, index=True)
+    conclusion_rappel_le    = db.Column(db.DateTime, nullable=True)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    tenant       = db.relationship("User", back_populates="matches")
+    tenant       = db.relationship("User", back_populates="matches", foreign_keys=[tenant_id])
     listing      = db.relationship("Listing", back_populates="matches")
     conversation = db.relationship("Conversation", back_populates="match", uselist=False,
                                    cascade="all, delete-orphan")
@@ -519,6 +538,14 @@ class Match(db.Model):
         les paiements.
         """
         return 0
+
+    @property
+    def partie_declarante(self):
+        """« bailleur » ou « locataire » : qui a déclaré la conclusion. Jamais
+        un identifiant de compte dans la réponse."""
+        if not self.conclusion_declaree_par:
+            return None
+        return "locataire" if self.conclusion_declaree_par == self.tenant_id else "bailleur"
 
     def to_dict(self, lang="fr", viewer=None):
         """`viewer` : l'utilisateur à qui la réponse est destinée. Il décide de
@@ -538,6 +565,12 @@ class Match(db.Model):
             "score_compatibilite": self.score_compatibilite,
             "visite_date":  self.visite_date.isoformat() if self.visite_date else None,
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "conclusion_declaree_le": (self.conclusion_declaree_le.isoformat()
+                                       if self.conclusion_declaree_le else None),
+            "conclusion_declaree_par": self.partie_declarante,
+            "confirmation_automatique_le": (
+                (self.conclusion_declaree_le + DELAI_CONFIRMATION_CONCLUSION).isoformat()
+                if self.conclusion_declaree_le and self.status == "accepted" else None),
             "commission":   self.commission,
             "conversation_id": self.conversation.id if self.conversation else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,

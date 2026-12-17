@@ -350,7 +350,9 @@ D5 : une pièce d'identité ou de revenus est supprimée dès la décision, et a
 plus tard 12 mois après son dépôt si personne ne l'a examinée. D'autres
 tâches tournent aussi chaque nuit : validité de 3 mois des justificatifs de
 revenus (D12), masquage des annonces de bailleurs au téléphone non vérifié
-(D3, lot 2.13), expiration des annonces sans activité (D6), rappels de visite.
+(D3, lot 2.13), expiration des annonces sans activité (D6), rappels de visite,
+confirmation d'office à J+7 des locations déclarées conclues par une partie
+et laissées sans réponse par l'autre (D8, lot 2.5 suite).
 
 D13 révisée (27/10/2026) : **pas de Render Cron Job** (Render exige une carte
 bancaire, même pour 1 $ par mois). Chaque nuit, **cron-job.org** (gratuit)
@@ -364,7 +366,8 @@ X-Taches-Jeton: <le jeton>
 La route enchaîne, dans cet ordre, les mêmes fonctions que les commandes
 `flask` : reprise des suppressions de fichiers en échec, purge des pièces,
 expiration des revenus, masquage des annonces de bailleurs au téléphone non
-vérifié, expiration des annonces, rappels de visite. Chaque
+vérifié, expiration des annonces, rappels de visite, confirmation des
+conclusions (`flask candidatures confirmer-conclusions`). Chaque
 étape tourne même si une précédente échoue. Les clés de la base restent sur
 Render : seul le jeton sort, et il ne permet que de lancer ces tâches, toutes
 rejouables sans doublon.
@@ -382,7 +385,7 @@ rejouables sans doublon.
   pour chaque étape, ses compteurs et son erreur éventuelle ; le détail
   d'une erreur est dans les journaux Render, pas dans la réponse.
 - Durée : cron-job.org coupe l'appel au bout de 30 s. Chaque étape a un
-  budget de 4 s (6 étapes × 4 s = 24 s) ; passé ce délai, elle s'arrête et le reste attend la nuit
+  budget de 3 s (7 étapes × 3 s = 21 s) ; passé ce délai, elle s'arrête et le reste attend la nuit
   suivante (`"complete": false` dans la réponse). Une étape incomplète n'est
   pas un échec. Si elle l'est plusieurs nuits de suite, relance l'appel à
   la main (voir « Vérifier ») ou lance la commande `flask` correspondante

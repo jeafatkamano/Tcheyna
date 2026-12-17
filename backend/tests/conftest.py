@@ -479,6 +479,20 @@ def entetes(app):
 
 
 @pytest.fixture
+def conclure(client, entetes):
+    """`conclure(match, bailleur)` : conclut une location en deux temps (lot
+    2.5 suite, D8), le bailleur déclare puis le locataire confirme. Retourne
+    la réponse de la confirmation."""
+    def _conclure(match, bailleur):
+        declaration = client.put(f"/api/matches/{match.id}/conclure", headers=entetes(bailleur))
+        assert declaration.status_code == 200, declaration.get_json()
+        assert declaration.get_json()["conclusion"] == "declaree"
+        return client.put(f"/api/matches/{match.id}/conclure", headers=entetes(match.tenant))
+
+    return _conclure
+
+
+@pytest.fixture
 def codes_otp(monkeypatch):
     """Codes OTP générés pendant le test, dans l'ordre. La base n'en garde
     qu'une empreinte (lot 1.4) : c'est le seul moyen de les connaître sans

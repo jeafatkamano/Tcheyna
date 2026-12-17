@@ -66,6 +66,57 @@ def candidature_retiree(landlord_id, tenant_name, listing_title, match_id, frais
                     f"/owner/matches?match={match_id}")
 
 
+# ─── Conclusion d'une location (lot 2.5 suite, D8) ───────────
+# Une partie déclare la location conclue, l'autre confirme ou conteste ;
+# sans réponse, la conclusion est confirmée d'office à l'échéance.
+
+def lien_candidature(match, destinataire_id, parametre="match"):
+    """La candidature vue par `destinataire_id` : côté locataire ou côté
+    bailleur, selon la partie."""
+    espace = "tenant" if destinataire_id == match.tenant_id else "owner"
+    return f"/{espace}/matches?{parametre}={match.id}"
+
+
+def conclusion_declaree(destinataire_id, declarant_nom, match, echeance):
+    return notifier(
+        destinataire_id, "conclusion_declaree", "Location déclarée conclue",
+        f"{declarant_nom} indique que la location de « {match.listing.title_fr} » est "
+        f"conclue. Confirmez-le ou contestez-le avant le {echeance:%d/%m/%Y} : sans "
+        "réponse, elle sera confirmée automatiquement.",
+        lien_candidature(match, destinataire_id),
+    )
+
+
+def conclusion_rappel(destinataire_id, match, echeance):
+    return notifier(
+        destinataire_id, "conclusion_rappel", "Location à confirmer",
+        f"La location de « {match.listing.title_fr} » sera confirmée automatiquement le "
+        f"{echeance:%d/%m/%Y}. Contestez-la avant si elle n'a pas eu lieu.",
+        lien_candidature(match, destinataire_id),
+    )
+
+
+def conclusion_contestee(declarant_id, contestataire_nom, match):
+    return notifier(
+        declarant_id, "conclusion_contestee", "Conclusion contestée",
+        f"{contestataire_nom} conteste la conclusion de la location de "
+        f"« {match.listing.title_fr} ». La candidature reste acceptée : "
+        "échangez par la messagerie avant de la déclarer à nouveau.",
+        lien_candidature(match, declarant_id),
+    )
+
+
+def conclusion_confirmee(destinataire_id, match, autre_partie):
+    """`autre_partie` : « le propriétaire » ou « le locataire », celle que
+    le destinataire peut noter."""
+    return notifier(
+        destinataire_id, "conclusion_confirmee", "Location conclue 🎉",
+        f"La location de « {match.listing.title_fr} » est confirmée. Vous pouvez "
+        f"laisser un avis sur {autre_partie} pendant 30 jours.",
+        lien_candidature(match, destinataire_id, parametre="avis"),
+    )
+
+
 def nouveau_message(destinataire_id, expediteur_name, extrait, match_id):
     # Le fil s'ouvre par la candidature (/messages/:matchId), pas par la conversation.
     return notifier(
