@@ -1,0 +1,144 @@
+"""
+tests/test_limites_redis.py — Lot A : compteurs des limites de débit dans
+Redis (Upstash en production), avec repli en mémoire.
+
+Aucun vrai Redis : « injoignable » est un port local fermé (127.0.0.1:1),
+qui refuse la connexion sans sortir du conteneur.
+"""
+import logging
+
+import pytest
+
+from app import create_app, db, limiter
+from app.routes import auth
+from config import OPTIONS_REDIS_LIMITES, ProductionConfig, TestingConfig, options_stockage_limites
+
+REDIS_INJOIGNABLE = "redis://127.0.0.1:1/0"
+
+
+def _connexion(client, email):
+    return client.post("/api/auth/login", json={"email": email, "password": "mauvais"})
+
+
+# ─── Configuration ───────────────────────────────────────────
+
+def test_options_redis_seulement_pour_une_uri_redis():
+    assert options_stockage_limites("memory://") == {}
+    assert options_stockage_limites("redis://localhost:6379") == OPTIONS_REDIS_LIMITES
+    assert options_stockage_limites(
+        "rediss://default:jeton@exemple.upstash.io:6379") == OPTIONS_REDIS_LIMITES
+    # Délais courts : un Redis lent ne bloque pas un worker.
+    assert OPTIONS_REDIS_LIMITES["socket_connect_timeout"] <= 1
+    assert OPTIONS_REDIS_LIMITES["socket_timeout"] <= 1
+    # Copie : modifier le résultat ne touche pas la constante.
+    options_stockage_limites("redis://x")["socket_timeout"] = 99
+    assert OPTIONS_REDIS_LIMITES["socket_timeout"] == 1
+
+
+def test_application_memoire_sans_options_redis(app):
+    assert app.config["RATELIMIT_STORAGE_URI"] == "memory://"
+    assert app.config["RATELIMIT_STORAGE_OPTIONS"] == {}
+    assert app.config["RATELIMIT_IN_MEMORY_FALLBACK_ENABLED"] is True
+    assert app.config["RATELIMIT_KEY_PREFIX"] == "tcheyna"
+
+
+# ─── Repli en mémoire quand Redis ne répond pas ──────────────
+
+@pytest.fixture
+def app_redis_injoignable(tmp_path, monkeypatch):
+    class RedisInjoignable(TestingConfig):
+        RATELIMIT_STORAGE_URI = REDIS_INJOIGNABLE
+        UPLOAD_FOLDER = str(tmp_path)
+        SECRET_KEY = "secret-de-test"
+        JWT_SECRET_KEY = "jwt-secret-de-test-assez-long-pour-hs256"
+
+    # La limite se juge au nombre d'essais : inutile de payer scrypt.
+    monkeypatch.setattr(auth, "check_password_hash", lambda *_: False)
+    application = create_app(RedisInjoignable)
+    with application.app_context():
+        db.create_all()
+        yield application
+        db.session.remove()
+        db.drop_all()
+        db.engine.dispose()
+
+
+def test_redis_injoignable_options_et_stockage(app_redis_injoignable):
+    assert app_redis_injoignable.config["RATELIMIT_STORAGE_OPTIONS"] == OPTIONS_REDIS_LIMITES
+    assert limiter.storage.check() is False
+
+
+def test_redis_injoignable_la_connexion_repond_et_reste_limitee(app_redis_injoignable):
+    client = app_redis_injoignable.test_client()
+    quota = int(auth.LIMITE_CONNEXION.split()[0])
+
+    reponses = [_connexion(client, "personne@exemple.test") for _ in range(quota)]
+
+    # Pas de 500 : le repli en mémoire prend le relais…
+    assert [r.status_code for r in reponses] == [401] * quota
+    assert "X-RateLimit-Remaining" in reponses[0].headers
+    # … et la limite reste appliquée.
+    bloquee = _connexion(client, "personne@exemple.test")
+    assert bloquee.status_code == 429
+    assert bloquee.get_json()["error"].startswith("Trop de tentatives.")
+
+
+# ─── Diagnostic ──────────────────────────────────────────────
+
+def test_diagnostic_stockage_memoire_joignable(client, admin, entetes):
+    reseau = client.get("/api/admin/diagnostic", headers=entetes(admin)).get_json()["reseau"]
+
+    assert reseau["limites_stockage"] == "memory"
+    assert reseau["limites_joignable"] is True
+    assert reseau["limites_consequence"] is None
+
+
+def test_diagnostic_stockage_injoignable_sans_fuite_d_uri(client, admin, entetes, app,
+                                                         monkeypatch):
+    uri = "rediss://default:jeton-secret-upstash@exemple.upstash.io:6379"
+    monkeypatch.setitem(app.config, "RATELIMIT_STORAGE_URI", uri)
+
+    def panne():
+        raise ConnectionError("Upstash injoignable")
+
+    monkeypatch.setattr(limiter.storage, "check", panne)
+
+    reponse = client.get("/api/admin/diagnostic", headers=entetes(admin))
+
+    reseau = reponse.get_json()["reseau"]
+    assert reseau["limites_stockage"] == "rediss"
+    assert reseau["limites_joignable"] is False
+    assert "injoignable" in reseau["limites_consequence"]
+    corps = reponse.get_data(as_text=True)
+    assert "jeton-secret-upstash" not in corps
+    assert "upstash.io" not in corps
+
+
+# ─── Production ──────────────────────────────────────────────
+
+@pytest.fixture
+def env_production(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/db")
+    monkeypatch.setenv("SECRET_KEY", "s" * 48)
+    monkeypatch.setenv("JWT_SECRET_KEY", "j" * 48)
+    monkeypatch.delenv("OTP_HMAC_KEY", raising=False)
+    monkeypatch.delenv("TACHES_NOCTURNES_JETON", raising=False)
+
+
+def test_production_en_memoire_avertit(env_production, monkeypatch, caplog):
+    monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI", "memory://")
+
+    with caplog.at_level(logging.WARNING, logger="tcheyna.config"):
+        ProductionConfig()
+
+    assert any("RATELIMIT_STORAGE_URI" in r.getMessage() for r in caplog.records)
+
+
+def test_production_avec_redis_sans_avertissement(env_production, monkeypatch, caplog):
+    monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI",
+                        "rediss://default:jeton@exemple.upstash.io:6379")
+
+    with caplog.at_level(logging.WARNING, logger="tcheyna.config"):
+        ProductionConfig()
+
+    assert not [r for r in caplog.records if r.name == "tcheyna.config"]

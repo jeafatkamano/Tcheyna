@@ -55,10 +55,12 @@ services:
       # trop grand : la limite de connexion se contourne.
       - key: TRUSTED_PROXY_HOPS
         value: "1"
-      # Compteurs en mémoire, propres à chaque worker (plafond réel jusqu'à
-      # 2× le quota) ; `redis://…` les partagerait.
+      # Lot A : compteurs des limites de débit dans Redis Upstash (Frankfurt,
+      # gratuit), partagés par les 2 workers et conservés aux redémarrages.
+      # Secret (porte le jeton Upstash) : rediss://default:<jeton>@<hôte>.upstash.io:6379
+      # — RUNBOOK §14. `memory://` reste le dépannage (compteurs par worker).
       - key: RATELIMIT_STORAGE_URI
-        value: memory://
+        sync: false
 
       # Chaîne de connexion PostgreSQL (Supabase) — à renseigner dans le
       # tableau de bord. Sans elle, l'API refuse de démarrer : le repli SQLite

@@ -53,7 +53,7 @@ Render → service `tcheyna-api` → Environment.
 | `OTP_HMAC_KEY` | Facultatif ; s'il est rempli, ≥ 32 caractères | Laisser vide : il est dérivé de `SECRET_KEY` |
 | `DATABASE_URL` | URL PostgreSQL de Supabase | Bloquant |
 | `TRUSTED_PROXY_HOPS` | `1` (répartiteur Render) | Défaut du code : 1 |
-| `RATELIMIT_STORAGE_URI` | `memory://` tant qu'il n'y a pas de Redis | Défaut du code : `memory://` |
+| `RATELIMIT_STORAGE_URI` | Secret : `rediss://default:<jeton>@<hôte>.upstash.io:6379` (Upstash, §14) | Défaut du code : `memory://`, compteurs par worker ; avertissement dans les journaux au démarrage |
 | `CORS_ORIGINS` | `https://tcheyna.onrender.com,https://localhost` : l'adresse du site **et** `https://localhost`, origine de l'application Android (sans `/` final, séparées par une virgule) | Le site, ou l'application Android, ne peut plus appeler l'API (voir ci-dessous) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Renseignés | Les téléversements sont refusés |
 | `CINETPAY_*`, `AT_*` | Renseignés si les paiements et SMS sont réels | Paiements en attente, OTP renvoyé par l'API |
@@ -331,9 +331,9 @@ n'arrive plus, en attendant D9 :
   gratuit de 750 h de l'espace Render. Un second service éveillé en
   permanence le dépasserait : ne surveille que l'API (le site statique ne
   dort pas).
-- Les 2 workers gunicorn et le limiteur `memory://` restent en l'état.
-  Passer au plan payant (D9) permettra d'ajouter Render Key Value (Redis) pour
-  `RATELIMIT_STORAGE_URI`.
+- Les 2 workers gunicorn restent en l'état. Leurs limites de débit sont
+  comptées dans Redis Upstash, sur son plan gratuit (§14) : le plan payant de
+  Render n'est pas nécessaire pour cela.
 
 ## 10. Après la phase 1
 
@@ -684,3 +684,66 @@ envoyé. Les journaux Render disent quel fournisseur a servi
    SMS » : le SMS arrive en moins d'une minute, sur un numéro Orange **et** sur
    un numéro MTN.
 3. Journaux Render : `SMS envoyé via nimba à +224…`.
+
+## 14. Redis Upstash pour les limites de débit (lot A)
+
+Les limites de connexion, d'inscription et de réinitialisation sont comptées
+dans Redis : les 2 workers partagent les mêmes compteurs, qui survivent aux
+redémarrages. Sans Redis (`memory://`), chaque worker compte à part, si bien
+qu'un attaquant obtient jusqu'à 2 fois le quota, remis à zéro à chaque
+redémarrage.
+
+### a) Créer la base, une fois
+
+1. upstash.com → se connecter → **Redis** → **Create Database** :
+   - Name : `tcheyna-limites` ;
+   - Type : **Regional**, Region : **eu-central-1 (Frankfurt)**, la même que
+     l'API Render ;
+   - Plan : **Free** ;
+   - **TLS activé** (par défaut) ; **Eviction** désactivée : un compteur
+     évincé laisserait passer des essais.
+2. Page de la base → **Connect** → onglet **redis-cli** ou **URL** : copier
+   l'URL qui commence par `rediss://default:` (deux « s » : TLS).
+   Elle contient le mot de passe : ne la colle nulle part ailleurs que dans
+   Render.
+
+### b) Brancher l'API
+
+1. Render → `tcheyna-api` → **Environment** → `RATELIMIT_STORAGE_URI`
+   (ou l'ajouter) → coller l'URL `rediss://…upstash.io:6379` → **Save,
+   rebuild and deploy**.
+2. Le service était créé sans Blueprint (§12) : `render.yaml` ne le fait pas
+   à ta place.
+
+### c) Vérifier
+
+1. Journaux Render, au démarrage : plus de ligne
+   `RATELIMIT_STORAGE_URI n'est pas un Redis`.
+2. Connecté en administrateur : `GET /api/admin/diagnostic` → section
+   `reseau` :
+   - `limites_stockage` = `rediss` ;
+   - `limites_joignable` = `true`, `limites_consequence` = `null`.
+3. Deux connexions ratées de suite sur `/api/auth/login` : l'en-tête
+   `X-RateLimit-Remaining` baisse d'une unité à chaque fois, sans jamais
+   remonter, même si les deux requêtes tombent sur des workers différents.
+4. Upstash → **Data Browser** : des clés `LIMITS:LIMITER/tcheyna/…`
+   apparaissent, puis expirent seules (au plus 24 h).
+
+### d) Budget et vie privée
+
+- Le plan gratuit d'Upstash compte 500 000 commandes par mois. Une requête
+  limitée en coûte environ 3 (fenêtre glissante), et seules les routes
+  d'authentification et le rappel CinetPay sont limités : on reste très en
+  dessous à ce trafic. Le tableau de bord d'Upstash affiche la consommation.
+- Les clés contiennent l'IP, et pour la connexion l'e-mail ou le numéro de
+  téléphone essayé. Ils restent chez Upstash le temps de la fenêtre, au plus
+  24 h, puis expirent.
+
+### e) Panne d'Upstash
+
+- L'API **ne tombe pas** : flask-limiter compte alors en mémoire (repli
+  automatique), puis revient à Redis dès qu'il répond. Le diagnostic montre
+  `limites_joignable: false`.
+- Panne longue, ou pour couper Upstash : remettre
+  `RATELIMIT_STORAGE_URI = memory://` dans Render. Il n'y a aucune donnée à
+  migrer, ce ne sont que des compteurs.

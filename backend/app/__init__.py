@@ -14,7 +14,7 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import Config
+from config import Config, options_stockage_limites
 
 db = SQLAlchemy()
 jwt = JWTManager()
@@ -100,6 +100,11 @@ def create_app(config_class=Config):
     db.init_app(app)
     jwt.init_app(app)
     migrate.init_app(app, db)
+    # Délais courts pour un stockage Redis (lot A), rien pour `memory://`.
+    app.config.setdefault(
+        "RATELIMIT_STORAGE_OPTIONS",
+        options_stockage_limites(app.config["RATELIMIT_STORAGE_URI"]),
+    )
     # Chaque `init_app` repart d'un stockage neuf : les compteurs ne fuient
     # pas d'une application (ou d'un test) à l'autre.
     limiter.init_app(app)

@@ -5,6 +5,7 @@ Toutes les valeurs sensibles proviennent de l'environnement (.env en local,
 variables Render en production). Les valeurs par défaut sont conçues pour un
 poste de développement, jamais pour la production.
 """
+import logging
 import os
 from datetime import timedelta
 
@@ -52,13 +53,22 @@ class Config:
     # ─── Limitation de débit (flask-limiter) ────────────────
     # Stockage déclaré explicitement : sans valeur, flask-limiter retombe sur
     # la mémoire en émettant un avertissement (qui ferait échouer les tests,
-    # `filterwarnings = error`). Avec `memory://`, chaque worker gunicorn
-    # (render.yaml : 2) tient ses propres compteurs, remis à zéro à chaque
-    # redémarrage : le plafond réel de login et register va donc de 1× à 2×
-    # le quota affiché. Passer à Redis (`redis://…`) ne demande que cette
-    # variable et l'extra `flask-limiter[redis]`. Le quota d'envoi de SMS, qui
-    # coûte de l'argent, est compté en base et ne dépend pas de ce stockage.
+    # `filterwarnings = error`).
+    #   • Production (lot A) : Redis Upstash, `rediss://default:<jeton>@<hôte>
+    #     .upstash.io:6379` (TLS). Les 2 workers gunicorn partagent alors les
+    #     compteurs, qui survivent aux redémarrages de Render.
+    #   • `memory://` (défaut, dépannage) : chaque worker tient ses propres
+    #     compteurs, remis à zéro à chaque redémarrage ; le plafond réel de
+    #     login et register va de 1× à 2× le quota affiché.
+    # Le quota d'envoi de SMS, qui coûte de l'argent, est compté en base et ne
+    # dépend pas de ce stockage.
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+    # Redis injoignable (panne d'Upstash, réseau) : les mêmes limites sont
+    # comptées en mémoire, comme avec `memory://`, au lieu de répondre 500 à
+    # chaque requête limitée. flask-limiter revient à Redis dès qu'il répond.
+    RATELIMIT_IN_MEMORY_FALLBACK_ENABLED = True
+    # Clés rangées sous « tcheyna » dans la base Redis.
+    RATELIMIT_KEY_PREFIX = "tcheyna"
     # Retry-After et X-RateLimit-* sur les routes limitées.
     RATELIMIT_HEADERS_ENABLED = True
     # Fenêtre glissante : une fenêtre fixe laisserait passer 2× le quota à
@@ -165,6 +175,24 @@ SECRETS_CONNUS = frozenset({
 })
 
 
+# Délais du client Redis des limites de débit (passés à redis.Redis.from_url).
+# Une limite est vérifiée à chaque connexion : un Redis lent doit coûter au
+# pire une seconde, puis céder la place au repli en mémoire, au lieu de
+# bloquer un worker gunicorn.
+OPTIONS_REDIS_LIMITES = {
+    "socket_connect_timeout": 1,
+    "socket_timeout": 1,
+    "health_check_interval": 30,
+}
+
+
+def options_stockage_limites(uri: str) -> dict:
+    """Options du stockage des limites : les délais Redis pour une URI
+    `redis://` ou `rediss://`, rien pour `memory://` (qui refuserait des
+    options inconnues)."""
+    return dict(OPTIONS_REDIS_LIMITES) if uri.startswith(("redis://", "rediss://")) else {}
+
+
 def _secret_valide(valeur: str) -> bool:
     return len(valeur) >= LONGUEUR_MIN_SECRET and valeur not in SECRETS_CONNUS
 
@@ -231,6 +259,15 @@ class ProductionConfig(Config):
                 "JWT_SECRET_KEY et OTP_HMAC_KEY : générez-en un à part."
             )
         self.TACHES_NOCTURNES_JETON = jeton
+
+        # Limites de débit (lot A) : `memory://` reste accepté (dépannage
+        # documenté, RUNBOOK §14), mais la production doit compter dans Redis.
+        if not self.RATELIMIT_STORAGE_URI.startswith(("redis://", "rediss://")):
+            logging.getLogger("tcheyna.config").warning(
+                "RATELIMIT_STORAGE_URI n'est pas un Redis : chaque worker compte "
+                "ses propres limites de débit, remises à zéro à chaque "
+                "redémarrage (RUNBOOK §14)."
+            )
 
 
 class TestingConfig(Config):
