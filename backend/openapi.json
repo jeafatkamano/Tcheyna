@@ -483,10 +483,28 @@
           "2XX": {
             "description": "Succès"
           },
+          "400": {
+            "$ref": "#/components/responses/RobotNonVerifie"
+          },
+          "403": {
+            "$ref": "#/components/responses/RobotRefuse"
+          },
           "422": {
             "$ref": "#/components/responses/CorpsInvalide"
           }
         },
+        "parameters": [
+          {
+            "name": "X-Turnstile-Jeton",
+            "in": "header",
+            "required": false,
+            "description": "Jeton du widget Turnstile (action « login »). Exigé seulement après plusieurs échecs récents (réponse 400 `verifier_robot`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-turnstile": "login",
         "requestBody": {
           "required": true,
           "content": {
@@ -560,10 +578,28 @@
           "2XX": {
             "description": "Succès"
           },
+          "400": {
+            "$ref": "#/components/responses/RobotNonVerifie"
+          },
+          "403": {
+            "$ref": "#/components/responses/RobotRefuse"
+          },
           "422": {
             "$ref": "#/components/responses/CorpsInvalide"
           }
         },
+        "parameters": [
+          {
+            "name": "X-Turnstile-Jeton",
+            "in": "header",
+            "required": false,
+            "description": "Jeton du widget Turnstile (action « mot_de_passe_oublie »). Exigé selon TURNSTILE_MODE : sans effet en `off`, journalisé en `observer`, obligatoire en `bloquer`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-turnstile": "mot_de_passe_oublie",
         "requestBody": {
           "required": true,
           "content": {
@@ -691,10 +727,28 @@
           "2XX": {
             "description": "Succès"
           },
+          "400": {
+            "$ref": "#/components/responses/RobotNonVerifie"
+          },
+          "403": {
+            "$ref": "#/components/responses/RobotRefuse"
+          },
           "422": {
             "$ref": "#/components/responses/CorpsInvalide"
           }
         },
+        "parameters": [
+          {
+            "name": "X-Turnstile-Jeton",
+            "in": "header",
+            "required": false,
+            "description": "Jeton du widget Turnstile (action « register »). Exigé selon TURNSTILE_MODE : sans effet en `off`, journalisé en `observer`, obligatoire en `bloquer`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-turnstile": "register",
         "requestBody": {
           "required": true,
           "content": {
@@ -724,6 +778,9 @@
           "403": {
             "$ref": "#/components/responses/Interdit"
           },
+          "400": {
+            "$ref": "#/components/responses/RobotNonVerifie"
+          },
           "422": {
             "$ref": "#/components/responses/CorpsInvalide"
           }
@@ -733,6 +790,18 @@
             "jwt": []
           }
         ],
+        "parameters": [
+          {
+            "name": "X-Turnstile-Jeton",
+            "in": "header",
+            "required": false,
+            "description": "Jeton du widget Turnstile (action « send_otp »). Exigé selon TURNSTILE_MODE : sans effet en `off`, journalisé en `observer`, obligatoire en `bloquer`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-turnstile": "send_otp",
         "requestBody": {
           "required": true,
           "content": {
@@ -3912,7 +3981,7 @@
       },
       "Erreur": {
         "additionalProperties": false,
-        "description": "Corps de toute réponse d'erreur. `details` : liste des erreurs par\nchamp (sur un 422 ; vide ou absente ailleurs). Champs propres à certaines\nréponses :\n  • `reessayer_dans` (429) : secondes avant de réessayer ;\n  • `action_requise` (402, 403) : ce que l'utilisateur doit faire\n    (`payer_frais_mise_en_relation`, `verifier_telephone`,\n    `verifier_identite`) ; `paiement` : le paiement attendu (402), ou le\n    paiement précédent du même service, confirmé ou encore en attente\n    (409 de `POST /payments/initier`) ;\n  • `motif` (409 d'un envoi dans une conversation fermée, lot 2.8) ;\n  • `paiement_requis` et `certification_resoumission` (402 d'une demande\n    de certification, lot 2.2) ;\n  • `code` et `plafond` (409, plafond de candidatures actives, D7).",
+        "description": "Corps de toute réponse d'erreur. `details` : liste des erreurs par\nchamp (sur un 422 ; vide ou absente ailleurs). Champs propres à certaines\nréponses :\n  • `reessayer_dans` (429) : secondes avant de réessayer ;\n  • `action_requise` (400, 402, 403) : ce que l'utilisateur doit faire\n    (`payer_frais_mise_en_relation`, `verifier_telephone`,\n    `verifier_identite`, `verifier_robot` : résoudre le widget\n    Turnstile, lot C) ; `paiement` : le paiement attendu (402), ou le\n    paiement précédent du même service, confirmé ou encore en attente\n    (409 de `POST /payments/initier`) ;\n  • `motif` (409 d'un envoi dans une conversation fermée, lot 2.8) ;\n  • `paiement_requis` et `certification_resoumission` (402 d'une demande\n    de certification, lot 2.2) ;\n  • `code` et `plafond` (409, plafond de candidatures actives, D7).",
         "properties": {
           "error": {
             "type": "string"
@@ -3933,7 +4002,8 @@
             "enum": [
               "payer_frais_mise_en_relation",
               "verifier_telephone",
-              "verifier_identite"
+              "verifier_identite",
+              "verifier_robot"
             ],
             "type": "string"
           },
@@ -6134,6 +6204,26 @@
       },
       "CorpsInvalide": {
         "description": "Corps de requête invalide (champ par champ dans `details`)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erreur"
+            }
+          }
+        }
+      },
+      "RobotNonVerifie": {
+        "description": "Requête refusée ; avec `action_requise: verifier_robot`, le jeton Turnstile manque (mode `bloquer`) : afficher le widget",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Erreur"
+            }
+          }
+        }
+      },
+      "RobotRefuse": {
+        "description": "Jeton Turnstile refusé (`action_requise: verifier_robot`) : réafficher le widget et réessayer",
         "content": {
           "application/json": {
             "schema": {

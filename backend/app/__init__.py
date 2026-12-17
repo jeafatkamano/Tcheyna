@@ -15,6 +15,7 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.origine import OrigineCloudflare, lire_jetons
+from app.services.turnstile import MODES as MODES_TURNSTILE
 from config import Config, options_stockage_limites
 
 db = SQLAlchemy()
@@ -96,6 +97,14 @@ def create_app(config_class=Config):
     # cette IP par CF-Connecting-IP quand la requête porte le jeton que seul
     # Cloudflare ajoute, et bloque ou journalise les accès directs selon
     # ORIGINE_VERROU.
+    # Turnstile (lot C) : un mode mal orthographié laisserait croire à une
+    # protection active ; mieux vaut refuser de démarrer.
+    if app.config.get("TURNSTILE_MODE", "off") not in MODES_TURNSTILE:
+        raise ValueError(
+            f"TURNSTILE_MODE doit valoir {', '.join(MODES_TURNSTILE)} "
+            f"(reçu : {app.config.get('TURNSTILE_MODE')!r})."
+        )
+
     app.wsgi_app = OrigineCloudflare(
         app.wsgi_app,
         lire_jetons(app.config.get("ORIGINE_JETONS", "")),

@@ -184,6 +184,15 @@ def sms(monkeypatch):
 
 # ─── Application et base ─────────────────────────────────────
 
+@pytest.fixture(autouse=True)
+def turnstile_desactive(monkeypatch):
+    """Turnstile (lot C) éteint par défaut : un backend/.env qui porte un
+    vrai secret ne doit pas faire appeler Siteverify. tests/test_turnstile.py
+    le rallume par sa propre fixture."""
+    monkeypatch.setattr(TestingConfig, "TURNSTILE_SECRET", "", raising=False)
+    monkeypatch.setattr(TestingConfig, "TURNSTILE_MODE", "off", raising=False)
+
+
 @pytest.fixture
 def app(tmp_path):
     class ConfigTest(TestingConfig):
