@@ -27,7 +27,7 @@ from app.schemas.admin import Decision, Remboursement, StatutCompte
 from app.schemas.payments import A_REMBOURSER, PAIEMENTS_HORS_PLATEFORME, REMBOURSE
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
-from app.services import sms, stockage
+from app.services import sms, stockage, turnstile
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -172,6 +172,11 @@ def diagnostic(current_user):
             "limites_stockage": stockage_limites,
             "limites_joignable": limites_joignable,
             "limites_consequence": _consequence_limites(stockage_limites, limites_joignable),
+            # Turnstile (lot C) : le mode en vigueur (`off` sans secret) et la
+            # présence du secret, jamais sa valeur.
+            "turnstile_mode": turnstile.mode_actif(),
+            "turnstile_secret_configure": bool(current_app.config.get("TURNSTILE_SECRET")),
+            "turnstile_hotes": sorted(turnstile.lire_hotes(current_app.config.get("TURNSTILE_HOTES"))),
         },
     }), 200
 

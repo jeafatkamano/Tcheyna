@@ -72,6 +72,20 @@ services:
       - key: ORIGINE_VERROU
         value: "off"
 
+      # Turnstile, preuve « humain » (lot C, RUNBOOK §17) : clé secrète du
+      # widget Cloudflare, à saisir dans le tableau de bord (jamais une clé de
+      # test 1x/2x/3x…AA : l'API refuse de démarrer). Sans elle, aucune
+      # vérification.
+      - key: TURNSTILE_SECRET
+        sync: false
+      # off (défaut) | observer (jeton absent ou refusé : servi et journalisé)
+      # | bloquer (400/403 `verifier_robot`). `bloquer` seulement après §17 c).
+      - key: TURNSTILE_MODE
+        value: "off"
+      # Hôtes où le widget s'affiche ; localhost = l'application Android.
+      - key: TURNSTILE_HOTES
+        value: "tcheyna.com,tcheyna.onrender.com,localhost"
+
       # Chaîne de connexion PostgreSQL (Supabase) — à renseigner dans le
       # tableau de bord. Sans elle, l'API refuse de démarrer : le repli SQLite
       # perdrait les données à chaque redémarrage.

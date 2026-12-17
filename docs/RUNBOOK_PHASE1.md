@@ -826,3 +826,92 @@ proxy orange). Avant, laisser `ORIGINE_VERROU = off` : rien ne change.
 Render → `ORIGINE_VERROU` = `off` → Save : tout est servi comme avant le
 lot B, l'IP client revient à `X-Forwarded-For` (`TRUSTED_PROXY_HOPS`).
 
+## 17. Turnstile, preuve « humain » (lot C)
+
+**Pourquoi.** Les limites de débit comptent par IP et par identifiant : un
+robot qui change d'IP (réseau de proxys) les contourne, et chaque OTP envoyé
+est un SMS payé. Turnstile (Cloudflare, gratuit, sans image à déchiffrer) fait
+prouver au navigateur qu'un humain est là. L'API le vérifie sur l'inscription,
+l'envoi d'OTP, le mot de passe oublié, et la connexion **seulement après 3
+échecs** pour le même identifiant (ou 10 depuis la même IP) en 15 minutes : une
+connexion normale n'affiche jamais le widget.
+
+**Modes** (`TURNSTILE_MODE`) : `off` (rien n'est vérifié), `observer` (jeton
+absent ou refusé : servi et journalisé), `bloquer` (400 ou 403 avec
+`action_requise: verifier_robot`). Si Cloudflare ne répond pas, la requête est
+servie et l'incident journalisé : une panne chez Cloudflare ne ferme pas
+l'inscription.
+
+**Risques acceptés.**
+- `localhost` est un hôte autorisé du widget, pour l'application Android.
+  Quelqu'un peut donc obtenir des jetons valides depuis une page sur sa propre
+  machine avec la clé de site (publique) : un robot sérieux qui fait résoudre
+  le widget reste possible. Turnstile arrête les robots simples ; les limites
+  de débit et les quotas de SMS restent la défense de fond.
+- Après 3 échecs sur un identifiant, le widget est exigé pour lui pendant
+  15 minutes, même depuis une autre IP. Un tiers peut donc l'imposer sur un
+  compte en échouant 3 fois : le titulaire résout un widget de plus, rien de
+  pire. Une connexion réussie remet le compteur de l'identifiant à zéro.
+
+**Coût de `bloquer` pour les anciens APK.** Un APK sans widget n'envoie pas
+de jeton : en `bloquer`, il ne peut plus s'inscrire, recevoir un OTP ni
+demander un nouveau mot de passe (400), et ne se connecte qu'en dessous du
+seuil d'échecs. D'où l'étape `observer` (c) et son critère de bascule.
+
+**Quand.** Le code de l'API (lot C, partie API) ne change rien tant que
+`TURNSTILE_SECRET` est vide. Le client (lot C, partie web) affiche le widget
+dès que `VITE_TURNSTILE_SITE_KEY` est renseignée.
+
+### a) Widget
+
+1. Cloudflare → **Turnstile** → **Add widget** :
+   - nom : `Tcheyna` ;
+   - hostnames : `tcheyna.com`, `tcheyna.onrender.com`, `localhost`
+     (`localhost` = l'application Android, qui sert ses écrans depuis
+     `https://localhost`) ;
+   - mode : **Managed** ; pre-clearance : non.
+2. Noter la **Site Key** (publique) et la **Secret Key** (secrète).
+
+### b) Clients d'abord
+
+1. Site : Render → `tcheyna` (site statique) → Environment →
+   `VITE_TURNSTILE_SITE_KEY` = la Site Key → Save (reconstruit le site).
+2. Android : GitHub → Settings → Secrets and variables → Actions →
+   **Variables** → `VITE_TURNSTILE_SITE_KEY` = la Site Key, puis nouvel APK
+   (workflow « APK Android »).
+3. Vérifier : la page d'inscription affiche le widget (case ou rien du tout,
+   selon Cloudflare) ; DevTools → Network : les inscriptions envoient
+   l'en-tête `X-Turnstile-Jeton`.
+
+### c) API : observer, puis bloquer
+
+1. Render → `tcheyna-api` → Environment : `TURNSTILE_SECRET` = la Secret Key,
+   `TURNSTILE_MODE` = `observer` → Save.
+2. `GET /api/admin/diagnostic` : `reseau.turnstile_mode` = `observer`,
+   `turnstile_secret_configure` = `true`.
+3. Laisser tourner **au moins une semaine après la diffusion du nouvel APK**.
+   Render → Logs, chercher `tcheyna.turnstile` :
+   - `Requête sans jeton Turnstile` : anciens APK ou robots ;
+   - `Jeton Turnstile refusé` : robots, ou hostnames du a) 1 incomplets
+     (`hôte non autorisé` dans le message).
+4. Critère de bascule : sur les 3 derniers jours, les lignes `Requête sans
+   jeton Turnstile` représentent moins de 5 % des inscriptions et envois d'OTP
+   (comparer au nombre de lignes `POST /api/auth/register` et `send-otp` des
+   journaux d'accès), et le nouvel APK est publié depuis au moins une semaine
+   (prévenir les utilisateurs de mettre à jour). Alors `TURNSTILE_MODE` =
+   `bloquer` → Save. Vérifier :
+   `curl -i -X POST https://api.tcheyna.com/api/auth/mot-de-passe-oublie
+   -H 'Content-Type: application/json' -d '{"phone":"622000000"}'` → `400`
+   avec `"action_requise": "verifier_robot"` ; une inscription depuis le site
+   fonctionne.
+
+### d) Rotation de la clé secrète
+
+Cloudflare → Turnstile → le widget → **Settings** → **Rotate Secret Key**
+(l'ancienne et la nouvelle restent valables pendant 2 heures) → copier la
+nouvelle dans `TURNSTILE_SECRET` → Save, avant la fin de ces 2 heures.
+
+### e) Retour arrière
+
+`TURNSTILE_MODE` = `off` → Save : plus aucune vérification, le widget du site
+reste affiché mais son jeton est ignoré.
