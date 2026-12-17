@@ -39,8 +39,10 @@ jobs:
         working-directory: frontend
     env:
       # Même valeur que VITE_API_URL dans render.yaml : dans l'APK, un "/api"
-      # relatif viserait la WebView elle-même.
-      VITE_API_URL: https://tcheyna-api.onrender.com/api
+      # relatif viserait la WebView elle-même. Variable du dépôt
+      # (Settings → Secrets and variables → Actions → Variables) posée à la
+      # bascule Cloudflare (RUNBOOK §16 e) 6) ; d'ici là, l'adresse Render.
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://tcheyna-api.onrender.com/api' }}
       # Lot C : Site Key Turnstile (variable de dépôt, publique). Vide : pas
       # de widget, l'API en mode off ou observer accepte les requêtes.
       VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
