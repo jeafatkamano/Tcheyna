@@ -231,13 +231,11 @@ export function TenantMatches() {
                     ) : null}
                   </div>
 
-                  {match.status === "accepted" && (
-                    <ConclusionLocation
-                      match={match}
-                      partie="locataire"
-                      onChange={() => void candidatures.recharger()}
-                    />
-                  )}
+                  <ConclusionLocation
+                    match={match}
+                    partie="locataire"
+                    onChange={() => void candidatures.recharger()}
+                  />
 
                   {(match.status === "accepted" || match.status === "completed") && (
                     <ReglementsEntree match={match} dejaRegle={dejaRegle} />

@@ -147,7 +147,7 @@ describe("ConclusionLocation", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it("refus du serveur : message affiché, liste non rechargée", async () => {
+  it("refus du serveur : message affiché, liste rechargée", async () => {
     contester.mockRejectedValue(
       new ApiError("Aucune conclusion en attente sur cette candidature", 409, {}),
     );
@@ -159,6 +159,49 @@ describe("ConclusionLocation", () => {
     expect(conteneur.querySelector('[role="alert"]')?.textContent).toContain(
       "Aucune conclusion en attente",
     );
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ConclusionLocation — candidature changée côté serveur", () => {
+  it("confirmation devenue déclaration : l'utilisateur en est averti", async () => {
+    conclure.mockResolvedValue({ conclusion: "declaree" });
+    const onChange = vi.fn();
+    const match = candidature({ ...DECLAREE, conclusion_declaree_par: "locataire" });
+    afficher(match, "bailleur", onChange);
+    await cliquer("Confirmer la location");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // La liste rechargée montre désormais la déclaration du bailleur.
+    act(() =>
+      racine!.render(
+        <ConclusionLocation
+          match={{ ...match, conclusion_declaree_par: "bailleur" }}
+          partie="bailleur"
+          onChange={onChange}
+        />,
+      ),
+    );
+    expect(conteneur.textContent).toContain("Vous avez déclaré la location conclue");
+    expect(conteneur.textContent).toContain(
+      "La déclaration du locataire n'était plus en attente",
+    );
+  });
+
+  it.each([400, 403, 409])("refus %i : la liste est rechargée", async (statut) => {
+    conclure.mockRejectedValue(new ApiError("Refus", statut, {}));
+    const onChange = afficher(
+      candidature({ ...DECLAREE, conclusion_declaree_par: "locataire" }),
+      "bailleur",
+    );
+    await cliquer("Confirmer la location");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(conteneur.querySelector('[role="alert"]')?.textContent).toContain("Refus");
+  });
+
+  it("panne réseau : message, pas de rechargement", async () => {
+    conclure.mockRejectedValue(new ApiError("Serveur injoignable", 0, {}));
+    const onChange = afficher(candidature(), "locataire");
+    await cliquer("Déclarer la location conclue");
     expect(onChange).not.toHaveBeenCalled();
   });
 });
