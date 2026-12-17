@@ -136,6 +136,23 @@ def hacher_otp(otp_id, code):
     return hmac.new(_cle_otp(), f"{otp_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
+def _empreinte_limite(valeur):
+    """Empreinte d'un e-mail ou d'un numéro pour une clé de limite de débit.
+
+    Les compteurs vivent dans un Redis tiers (Upstash, lot A) : on n'y écrit
+    jamais l'identifiant en clair. HMAC-SHA256 sous une clé dérivée de
+    SECRET_KEY dans son propre domaine (ni celle des sessions, ni celle des
+    OTP), tronqué à 128 bits : assez pour éviter toute collision entre deux
+    saisies, et sans la clé on ne remonte pas d'un numéro guinéen (espace
+    trop petit pour un simple SHA-256) à la saisie. Une valeur vide reste
+    vide : la clé retombe sur l'IP seule, comme avant."""
+    if not valeur:
+        return ""
+    cle = hmac.new(current_app.config["SECRET_KEY"].encode(), b"tcheyna/limites/v1",
+                   hashlib.sha256).digest()
+    return hmac.new(cle, valeur.encode(), hashlib.sha256).hexdigest()[:32]
+
+
 def _email_saisi():
     """E-mail du corps de la connexion, normalisé comme le compare la route
     (espaces retirés, minuscules). Relu du corps brut : le schéma n'est pas
@@ -149,7 +166,7 @@ def _cle_connexion_email():
     """Clé de la limite par e-mail, toutes IP confondues. Le préfixe la
     distingue d'une clé par IP. Un corps sans e-mail partage la clé
     « email: », sans effet : le schéma le refuse (422), qui ne compte pas."""
-    return f"email:{_email_saisi()}"
+    return f"email:{_empreinte_limite(_email_saisi())}"
 
 
 def _echec_connexion(reponse):
@@ -168,7 +185,7 @@ def _cle_connexion():
     """Clé de la limite de connexion : IP + e-mail saisi. L'e-mail est relu
     du corps brut (le schéma n'est pas encore passé) ; un corps illisible
     donne une clé par IP seule."""
-    return f"{get_remote_address()}|{_email_saisi()}"
+    return f"{get_remote_address()}|{_empreinte_limite(_email_saisi())}"
 
 
 def send_sms_otp(phone, code, texte=None):
@@ -299,12 +316,12 @@ def _pas_une_connexion_par_telephone():
 def _cle_connexion_telephone_ip():
     """IP + numéro normalisé : « 622 52 92 52 » et « +224622529252 » partagent
     la même clé, alors que la limite par e-mail compte la saisie brute."""
-    return f"telephone:{_telephone_de_connexion()}|{get_remote_address()}"
+    return f"telephone:{_empreinte_limite(_telephone_de_connexion())}|{get_remote_address()}"
 
 
 def _cle_connexion_telephone():
     """Numéro normalisé, toutes IP confondues."""
-    return f"telephone:{_telephone_de_connexion()}"
+    return f"telephone:{_empreinte_limite(_telephone_de_connexion())}"
 
 
 def _compte_a_connecter(identifiant):
@@ -817,7 +834,7 @@ def _cle_telephone_oubli():
     """Numéro normalisé du corps brut (le schéma n'est pas encore passé)."""
     corps = request.get_json(silent=True)
     brut = corps.get("phone") if isinstance(corps, dict) else None
-    return f"telephone:{_telephone_valide(brut) or ''}"
+    return f"telephone:{_empreinte_limite(_telephone_valide(brut))}"
 
 
 def _telephone_ou_422(brut):
