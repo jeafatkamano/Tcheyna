@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash
 
 from app import db
 from app.models import OTPCode, User
-from app.routes.listings import expirer_annonces
+from app.routes.listings import expirer_annonces, masquer_annonces_non_verifiees
 from app.routes.matches import confirmer_conclusions_echues
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
@@ -101,6 +101,16 @@ def expirer():
     relances, retraits = expirer_annonces()
     click.echo(f"{relances} relance(s) envoyée(s), {retraits} annonce(s) retirée(s) "
                "faute d'activité.")
+
+
+@annonces_cli.command("masquer-non-verifiees")
+def masquer_non_verifiees():
+    """Relance, puis masque 14 jours plus tard, les annonces en ligne des
+    bailleurs dont le téléphone n'est pas vérifié (décision D3, lot 2.13).
+    Sans doublon si la commande est rejouée : à lancer une fois par jour."""
+    relances, masquages = masquer_annonces_non_verifiees()
+    click.echo(f"{relances} relance(s) envoyée(s), {masquages} annonce(s) masquée(s) "
+               "faute de téléphone vérifié.")
 
 
 # ─── Candidatures (lot 2.5 suite) ────────────────────────────

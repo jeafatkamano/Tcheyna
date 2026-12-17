@@ -190,6 +190,37 @@ def annonce_expiree(landlord_id, listing_title, listing_id, derniere_activite):
     )
 
 
+# Profil du propriétaire : son bloc de vérification sert aussi au bailleur qui
+# n'a encore enregistré aucun numéro (la page /inscription/verification le
+# renverrait ailleurs).
+LIEN_VERIFICATION_TELEPHONE = "/owner/profile"
+
+
+def annonces_a_masquer(landlord_id, nb_annonces, masquage_le):
+    """Relance D3 (lot 2.13) : le téléphone du bailleur n'est pas vérifié."""
+    return notifier(
+        landlord_id, "annonces_masquage_telephone",
+        "Vérifiez votre numéro pour garder vos annonces en ligne",
+        f"Votre numéro de téléphone n'est pas vérifié. Sans vérification, vos "
+        f"{nb_annonces} annonce(s) en ligne seront retirées des résultats le "
+        f"{masquage_le:%d/%m/%Y}. La vérification se fait en une minute, par un "
+        "code reçu par SMS.",
+        LIEN_VERIFICATION_TELEPHONE,
+    )
+
+
+def annonces_masquees(landlord_id, nb_annonces):
+    return notifier(
+        landlord_id, "annonces_masquees_telephone",
+        "Annonces retirées : numéro non vérifié",
+        f"{nb_annonces} annonce(s) ont été retirées des résultats : votre numéro "
+        "de téléphone n'a pas été vérifié. Vos candidatures en cours sont "
+        "conservées. Vérifiez votre numéro, puis remettez vos annonces en ligne "
+        "depuis votre espace propriétaire.",
+        LIEN_VERIFICATION_TELEPHONE,
+    )
+
+
 def paiement_confirme(user_id, montant, devise, type_label, payment_id):
     return notifier(
         user_id, "paiement_recu",

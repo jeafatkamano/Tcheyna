@@ -9,9 +9,11 @@ commandes `flask` (et non un sous-processus) :
   1. reprise des suppressions de fichiers restées en échec ;
   2. purge des pièces sans décision depuis 12 mois (D5) ;
   3. validité de 3 mois des justificatifs de revenus (D12) ;
-  4. expiration des annonces sans activité depuis 30 jours (D6) ;
-  5. rappels des visites du jour et du lendemain ;
-  6. rappel, puis confirmation d'office à J+7, des conclusions de location
+  4. relance, puis masquage à J+14, des annonces des bailleurs au téléphone
+     non vérifié (D3, lot 2.13) ;
+  5. expiration des annonces sans activité depuis 30 jours (D6) ;
+  6. rappels des visites du jour et du lendemain ;
+  7. rappel, puis confirmation d'office à J+7, des conclusions de location
      déclarées par une partie et laissées sans réponse par l'autre (lot 2.5
      suite, D8).
 
@@ -31,17 +33,19 @@ from flask import current_app
 
 from app import db
 from app.models import FichierASupprimer
-from app.routes.listings import expirer_annonces
+from app.routes.listings import expirer_annonces, masquer_annonces_non_verifiees
 from app.routes.matches import confirmer_conclusions_echues
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
 
-# 6 étapes × 4 s = 24 s au plus, sous les 30 s de cron-job.org. Un appel
-# réseau déjà lancé (suppression Supabase) va jusqu'à son terme : c'est la
-# seule marge que le budget ne tient pas, d'où DELAI_RESEAU.
-BUDGET_ETAPE_SECONDES = 4
+# 7 étapes × 3 s = 21 s au plus, sous les 30 s de cron-job.org (5 s par
+# étape jusqu'au lot 2.13, 4 s pour ses six étapes, 3 s depuis le lot 2.5
+# suite, qui ajoute la septième). Un appel réseau déjà lancé (suppression
+# Supabase) va jusqu'à son terme : c'est la seule marge que le budget ne
+# tient pas, d'où DELAI_RESEAU.
+BUDGET_ETAPE_SECONDES = 3
 # Délais (connexion, lecture) d'une suppression Supabase pendant les tâches
-# nocturnes, au lieu de 30 s : au pire 3 étapes × (4 s + 8 s), sous les 60 s
+# nocturnes, au lieu de 30 s : au pire 3 étapes × (3 s + 8 s), sous les 60 s
 # de gunicorn. Un fichier non supprimé à temps reste en file.
 DELAI_RESEAU = (3, 5)
 
@@ -82,6 +86,11 @@ def _revenus(budget):
     return {"expires": expires, "relances": relances}, None
 
 
+def _masquage(budget):
+    relances, masquages = masquer_annonces_non_verifiees(budget=budget)
+    return {"relances": relances, "masquages": masquages}, None
+
+
 def _annonces(budget):
     relances, retraits = expirer_annonces(budget=budget)
     return {"relances": relances, "retraits": retraits}, None
@@ -101,6 +110,7 @@ ETAPES = (
     ("reprise_suppressions", _reprise),
     ("purge_pieces", _purge),
     ("expiration_revenus", _revenus),
+    ("masquage_telephone", _masquage),
     ("expiration_annonces", _annonces),
     ("rappels_visites", _visites),
     ("confirmation_conclusions", _conclusions),

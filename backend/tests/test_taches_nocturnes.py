@@ -133,13 +133,15 @@ def test_bon_jeton_lance_toutes_les_etapes_dans_l_ordre(client, jeton, supabase,
     assert corps["ok"] is True
     assert [e["etape"] for e in corps["etapes"]] == [
         "reprise_suppressions", "purge_pieces", "expiration_revenus",
-        "expiration_annonces", "rappels_visites", "confirmation_conclusions"]
+        "masquage_telephone", "expiration_annonces", "rappels_visites",
+        "confirmation_conclusions"]
     etapes = _etapes(reponse)
     assert all(e["ok"] and e["complete"] and e["erreur"] is None for e in etapes.values())
     assert etapes["reprise_suppressions"]["compteurs"] == {"supprimes": 1, "en_echec": 0,
                                                            "en_file": 0}
     assert etapes["purge_pieces"]["compteurs"] == {"fichiers": 1}
     assert etapes["expiration_revenus"]["compteurs"] == {"expires": 0, "relances": 0}
+    assert etapes["masquage_telephone"]["compteurs"] == {"relances": 0, "masquages": 0}
     assert etapes["expiration_annonces"]["compteurs"] == {"relances": 0, "retraits": 0}
     assert etapes["rappels_visites"]["compteurs"] == {"rappels": 2}
     assert etapes["confirmation_conclusions"]["compteurs"] == {"rappels": 0,
@@ -299,6 +301,7 @@ def test_les_commandes_flask_restent_disponibles(app, supabase, travail):
     runner = app.test_cli_runner()
     for commande in (["donnees", "retenter-suppressions"], ["donnees", "purger-pieces"],
                      ["donnees", "expirer-revenus"], ["annonces", "expirer"],
+                     ["annonces", "masquer-non-verifiees"],
                      ["visites", "rappeler"]):
         resultat = runner.invoke(args=commande)
         assert resultat.exit_code == 0, (commande, resultat.output)
