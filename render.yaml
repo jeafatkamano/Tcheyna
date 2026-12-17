@@ -183,6 +183,10 @@ services:
   # de visite. Réglage : docs/RUNBOOK_PHASE1.md, « Tâches nocturnes ».
 
   # ─── Frontend React ──────────────────────────────────────
+  # Lot D : le site passe sur Cloudflare Pages (RUNBOOK §18). Ce service
+  # reste le temps du repli (une semaine), puis il est supprimé à la main et
+  # ce bloc retiré. D'ici là, ses en-têtes et frontend/public/_headers
+  # restent identiques : scripts/verifier-csp.mjs le vérifie.
   - type: web
     name: tcheyna
     runtime: static
@@ -237,7 +241,8 @@ services:
       # public/hors-ligne.html, autorisée par empreinte (son bloc <style> et
       # son onclick="location.reload()"). Toute modification de cette page
       # change l'empreinte : `node scripts/verifier-csp.mjs`, lancé par la CI
-      # après le build, le signale avec la nouvelle valeur à recopier ici.
+      # après le build, le signale avec la nouvelle valeur à recopier ici et
+      # dans frontend/public/_headers (Cloudflare Pages, lot D).
       #   • fonts.googleapis.com / fonts.gstatic.com : police Plus Jakarta
       #     Sans (src/styles/fonts.css).
       #   • *.supabase.co : photos du stockage public (le dépôt est public,
