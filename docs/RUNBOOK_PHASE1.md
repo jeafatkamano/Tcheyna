@@ -741,10 +741,12 @@ et une `limites_consequence` qui rappelle que les compteurs sont par worker.
   quota à ce trafic. **À contrôler la première semaine** dans le tableau de
   bord d'Upstash (onglet Usage) : la façon dont Upstash compte un script n'a
   pas été mesurée.
-- Les clés contiennent l'IP, et pour la connexion et la
-  réinitialisation, l'e-mail ou le numéro de téléphone essayé. Une clé qui
-  porte un e-mail ou un numéro expire en **1 h au plus** ; une clé qui ne
-  porte qu'une IP, en 24 h au plus (route des tâches de nuit).
+- Les clés contiennent l'IP, et pour la connexion et la réinitialisation,
+  une **empreinte** de l'e-mail ou du numéro essayé, jamais la valeur en
+  clair (HMAC sous une clé dérivée de `SECRET_KEY`) : sans cette clé, on ne
+  remonte pas d'une empreinte au numéro. Une clé avec empreinte expire en
+  **1 h au plus** ; une clé qui ne porte qu'une IP, en 24 h au plus (route
+  des tâches de nuit). Changer `SECRET_KEY` remet ces compteurs à zéro.
 
 ### e) Panne d'Upstash
 

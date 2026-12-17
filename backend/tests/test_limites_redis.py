@@ -181,3 +181,41 @@ def test_production_redis_local_sans_tls_accepte(env_production, monkeypatch, ca
         ProductionConfig()
 
     assert not [r for r in caplog.records if r.name == "tcheyna.config"]
+
+
+# ─── Pas d'e-mail ni de numéro en clair dans les clés ────────
+
+def _cles_stockees():
+    """Toutes les clés que le stockage mémoire des limites a écrites."""
+    stockage = limiter.storage
+    return set(stockage.storage) | set(stockage.events) | set(stockage.expirations)
+
+
+def test_cles_de_limite_sans_email_ni_numero_en_clair(client):
+    limiter.reset()
+    client.post("/api/auth/login", json={"email": "Awa.Camara@Exemple.gn", "password": "x"})
+    client.post("/api/auth/login", json={"email": "622529252", "password": "x"})
+    client.post("/api/auth/mot-de-passe-oublie", json={"phone": "+224 622 52 92 52"})
+    cles = _cles_stockees()
+    assert any("email:" in cle for cle in cles)
+    assert any("telephone:" in cle for cle in cles)
+    texte = " ".join(cles).lower()
+    for fragment in ("awa.camara", "exemple.gn", "622529252", "52 92 52"):
+        assert fragment not in texte, [cle for cle in cles if fragment in cle.lower()]
+
+
+def test_empreinte_stable_normalisee_et_distincte(app):
+    with app.test_request_context():
+        a = auth._empreinte_limite("awa@exemple.gn")
+        assert a == auth._empreinte_limite("awa@exemple.gn")
+        assert a != auth._empreinte_limite("binta@exemple.gn")
+        assert len(a) == 32 and "awa" not in a
+        assert auth._empreinte_limite("") == ""
+        assert auth._empreinte_limite(None) == ""
+
+
+def test_empreinte_depend_de_la_cle_secrete(app):
+    with app.test_request_context():
+        avant = auth._empreinte_limite("+224622529252")
+        app.config["SECRET_KEY"] = "une-autre-cle"
+        assert auth._empreinte_limite("+224622529252") != avant
