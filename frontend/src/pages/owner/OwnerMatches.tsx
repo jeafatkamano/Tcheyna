@@ -4,7 +4,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  Handshake,
   MapPin,
   MessageSquare,
   RefreshCw,
@@ -28,6 +27,7 @@ import {
 } from "../../api";
 import { Avatar } from "../../components/Avatar";
 import { BadgeVerification, ScoreCircle, ScoreMatch } from "../../components/BadgeVerification";
+import { ConclusionLocation } from "../../components/ConclusionLocation";
 import { BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide, MessageErreur, SqueletteCartes } from "../../components/Etats";
 import { Pastille } from "../../components/Pastille";
@@ -107,7 +107,6 @@ export function OwnerMatches() {
   const demandes = useApi(() => matchesAPI.mesDemandes({ statut: filtre }), [filtre]);
   const paiements = useApi(() => paiementsAPI.mesPaiements(), []);
   const reponse = useAction(decider);
-  const conclusion = useAction(matchesAPI.conclure);
   const verification = useAction(paiementsAPI.verifier);
 
   async function repondre(match: Match, statut: "accepted" | "rejected") {
@@ -125,17 +124,6 @@ export function OwnerMatches() {
     // Confirmé, il vient d'accepter la candidature : les deux listes changent.
     void paiements.recharger();
     void demandes.recharger();
-  }
-
-  async function conclure(match: Match) {
-    if (
-      !window.confirm(
-        "Confirmer que la location est conclue avec ce candidat ? Les autres candidatures seront automatiquement refusées.",
-      )
-    )
-      return;
-    const ok = await conclusion.executer(match.id);
-    if (ok) void demandes.recharger();
   }
 
   const stats = demandes.data?.stats;
@@ -203,7 +191,7 @@ export function OwnerMatches() {
           </div>
 
           <div className="px-4 space-y-4">
-            <MessageErreur message={reponse.erreur ?? conclusion.erreur ?? verification.erreur} />
+            <MessageErreur message={reponse.erreur ?? verification.erreur} />
 
             {demandes.chargement ? (
               <SqueletteCartes nombre={2} />
@@ -431,15 +419,11 @@ export function OwnerMatches() {
                               {match.visite_date ? "Replanifier" : "Planifier"}
                             </button>
                           </div>
-                          <button
-                            onClick={() => conclure(match)}
-                            disabled={conclusion.enCours}
-                            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                            style={{ background: "#10B981" }}
-                          >
-                            <Handshake size={15} />
-                            Conclure la location avec ce candidat
-                          </button>
+                          <ConclusionLocation
+                            match={match}
+                            partie="bailleur"
+                            onChange={() => void demandes.recharger()}
+                          />
                         </div>
                       )}
 

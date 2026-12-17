@@ -360,10 +360,23 @@ export const matchesAPI = {
   planifierVisite: (id: string, visite_date: string) =>
     api.put<{ message: string; match: Match }>(`/matches/${id}/visite`, { visite_date }),
 
+  /**
+   * Lot 2.5 suite (D8) : déclare la location conclue, ou confirme la
+   * déclaration de l'autre partie. `conclusion` dit lequel des deux a eu lieu
+   * (`declaree` : en attente de l'autre partie ; `confirmee` : location conclue).
+   */
   conclure: (id: string) =>
-    api.put<{ message: string; match: Match; commission: number; devise: string }>(
-      `/matches/${id}/conclure`,
-    ),
+    api.put<{
+      message: string;
+      conclusion: "declaree" | "confirmee";
+      match: Match;
+      commission: number;
+      devise: string;
+    }>(`/matches/${id}/conclure`),
+
+  /** Conteste la conclusion déclarée par l'autre partie : la candidature reste acceptée. */
+  contester: (id: string) =>
+    api.put<{ message: string; match: Match }>(`/matches/${id}/contester`),
 
   retirer: (id: string) => api.delete<{ message: string }>(`/matches/${id}`),
 };
