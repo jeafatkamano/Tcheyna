@@ -826,6 +826,174 @@ proxy orange). Avant, laisser `ORIGINE_VERROU = off` : rien ne change.
 Render → `ORIGINE_VERROU` = `off` → Save : tout est servi comme avant le
 lot B, l'IP client revient à `X-Forwarded-For` (`TRUSTED_PROXY_HOPS`).
 
+## 16. Bascule vers Cloudflare (domaine tcheyna.com)
+
+**Cible.** Le site sur `https://tcheyna.com` (`www` redirigé), l'API sur
+`https://api.tcheyna.com`, tous deux derrière Cloudflare (proxy orange,
+offre gratuite) : certificat, pare-feu, protection DDoS, puis verrou
+d'origine (§15). Les services Render ne changent pas ; seules les adresses
+changent. Chaque étape laisse tout fonctionner : l'ancienne adresse
+`onrender.com` reste servie jusqu'au f).
+
+**Durée.** 1 h de manipulations, plus l'attente DNS (de quelques minutes à
+24 h après le changement de serveurs de noms).
+
+### a) Domaine et DNS chez Cloudflare
+
+Recommandé : **acheter `tcheyna.com` chez Cloudflare Registrar** (dash →
+Domain Registration → Register Domains). Prix coûtant, sans marge ni
+« promo » qui double au renouvellement, protection WHOIS gratuite, DNS déjà
+sur Cloudflare : rien à transférer. Activer le renouvellement automatique.
+- Si la carte est refusée : acheter chez un registraire qui accepte ton moyen
+  de paiement (Namecheap, Porkbun…), puis Cloudflare → Add a site →
+  `tcheyna.com` → offre **Free**, et remplacer chez le registraire les
+  serveurs de noms par les deux que Cloudflare affiche. Attendre l'e-mail
+  « tcheyna.com is now active on Cloudflare ».
+- Activer la **double authentification** sur le compte Cloudflare (My
+  Profile → Authentication) : qui tient ce compte tient le domaine.
+- DNS → Settings → **DNSSEC** → Enable (avec Cloudflare Registrar, rien
+  d'autre à faire ; ailleurs, recopier l'enregistrement DS chez le
+  registraire).
+- DNS → Records : supprimer tout enregistrement `A` ou `AAAA` déjà présent
+  sur `@` ou `www` (parking du registraire) : Render refuse de valider un
+  domaine qui pointe aussi ailleurs.
+
+### b) Domaines personnalisés dans Render
+
+1. Render → `tcheyna` (site) → Settings → Custom Domains → Add →
+   `tcheyna.com`. Si Render ajoute aussi `www.tcheyna.com`, le garder : il
+   faut un certificat pour `www` tant que le nuage est gris. La redirection
+   `www` → racine se fait ensuite chez Cloudflare (d) 4), avant Render : une
+   seule redirection pour le visiteur.
+2. Render → `tcheyna-api` → Settings → Custom Domains → Add →
+   `api.tcheyna.com`.
+3. Render affiche pour chacun la cible DNS attendue (en principe
+   `tcheyna.onrender.com` et `tcheyna-api.onrender.com`).
+
+### c) Enregistrements DNS (d'abord en gris, sans proxy)
+
+Cloudflare → `tcheyna.com` → DNS → Records → Add record, avec **Proxy
+status : DNS only (nuage gris)** pour l'instant, afin que Render vérifie le
+domaine et émette ses certificats :
+
+| Type | Nom | Cible |
+|---|---|---|
+| CNAME | `@` | `tcheyna.onrender.com` |
+| CNAME | `www` | `tcheyna.onrender.com` |
+| CNAME | `api` | `tcheyna-api.onrender.com` |
+
+(CNAME sur `@` : Cloudflare l'aplatit, c'est permis.) Utiliser les cibles
+exactes données par Render au b) 3 si elles diffèrent.
+
+Sans courrier sur ce domaine, interdire qu'on envoie des e-mails en son nom :
+
+| Type | Nom | Contenu |
+|---|---|---|
+| TXT | `@` | `v=spf1 -all` |
+| TXT | `_dmarc` | `v=DMARC1; p=reject;` |
+
+Attendre dans Render « Verified » et « Certificate Issued » pour les trois
+noms. Vérifier : `curl -I https://api.tcheyna.com/health` → `200`.
+
+### d) Passer par Cloudflare
+
+1. Cloudflare → SSL/TLS → Overview : **Full (strict)**. Jamais « Flexible »
+   (le trajet Cloudflare → Render passerait en clair, et boucle de
+   redirections).
+2. SSL/TLS → Edge Certificates : **Always Use HTTPS** activé, **Minimum TLS
+   Version** 1.2.
+3. DNS → Records : passer les trois CNAME en **Proxied (nuage orange)**.
+4. Rules → Redirect Rules → Create rule → modèle « Redirect from WWW to
+   root » (`www.tcheyna.com/*` → `https://tcheyna.com/${1}`, 301, garder la
+   chaîne de requête).
+5. Security → Bots : **Bot Fight Mode désactivé**. Sur l'offre gratuite il
+   s'applique à tout le domaine et ne s'exclut pas par chemin : il
+   bloquerait le rappel de CinetPay, cron-job.org et l'application Android.
+6. Vérifier :
+   - `curl -I https://api.tcheyna.com/health` → `200`, en-tête
+     `server: cloudflare` ;
+   - `curl -I https://www.tcheyna.com` → `301` vers `https://tcheyna.com/` ;
+   - `https://tcheyna.com` s'ouvre et se connecte à l'API ;
+   - `curl -vI https://api.tcheyna.com/health 2>&1 | grep -i "error\|526\|525"`
+     → rien (526/525 = Cloudflare refuse le certificat de Render : revenir
+     au gris, attendre « Certificate Issued », recommencer) ;
+   - diagnostic admin par `https://api.tcheyna.com` : `remote_addr` = l'IP
+     d'un serveur Cloudflare tant que le verrou n'est pas réglé (normal) —
+     c'est le §15 qui rétablit l'IP réelle. **Faire le §15 a) et b) dans la
+     foulée** : entre-temps, toutes les connexions par le domaine partagent
+     quelques IP Cloudflare pour les limites de débit.
+
+### e) Faire pointer chaque appelant vers le domaine
+
+Dans cet ordre, en vérifiant après chacun :
+1. **API** (Render → `tcheyna-api` → Environment) : `CORS_ORIGINS` =
+   `https://tcheyna.com,https://tcheyna.onrender.com,https://localhost` →
+   Save. Vérifier que `https://tcheyna.onrender.com` fonctionne encore.
+2. **Site** (Render → `tcheyna` → Environment) : `VITE_API_URL` =
+   `https://api.tcheyna.com/api`. Puis Settings → Headers → règle
+   `Content-Security-Policy` (§12, règle 4) : dans la valeur, remplacer
+   exactement ces deux directives (les autres ne changent pas) :
+
+   ```
+   img-src 'self' blob: https://*.supabase.co https://api.tcheyna.com https://tcheyna-api.onrender.com;
+   connect-src 'self' https://api.tcheyna.com https://tcheyna-api.onrender.com https://*.supabase.co;
+   ```
+
+   Save, puis Manual Deploy → Clear build cache & deploy (la variable est
+   lue au build). Vérifier une connexion et une recherche sur
+   `https://tcheyna.com`, et dans la console du navigateur : aucune erreur
+   « Content Security Policy ».
+
+   **Effet pour les utilisateurs** : `tcheyna.com` est une nouvelle
+   origine pour le navigateur. La session (`localStorage`), les pages
+   gardées hors ligne et la file d'envoi hors ligne de l'ancienne adresse
+   n'y sont pas : chacun **se reconnecte une fois**, et ce qui attendait
+   dans la file de `tcheyna.onrender.com` part seulement si on rouvre cette
+   ancienne adresse (elle fonctionne jusqu'au f). Annoncer le changement
+   d'adresse aux utilisateurs avant cette étape.
+3. **CinetPay** : `CINETPAY_NOTIFY_URL` =
+   `https://api.tcheyna.com/api/payments/callback`, `CINETPAY_RETURN_URL` =
+   `https://tcheyna.com/paiements` (Render → `tcheyna-api`). Vérifier par un
+   paiement de test que le statut passe à « payé ».
+4. **cron-job.org** : URL de la tâche →
+   `https://api.tcheyna.com/api/interne/taches-nocturnes` ; « Test run » →
+   200.
+5. **UptimeRobot** : URL du moniteur → `https://api.tcheyna.com/health`.
+6. **Android** : GitHub → dépôt → Settings → Secrets and variables →
+   Actions → Variables → New : `VITE_API_URL` =
+   `https://api.tcheyna.com/api`. Puis publier un nouvel APK (tag `apk-v…`).
+   Les APK déjà installés continuent d'appeler `onrender.com` : c'est
+   pourquoi le verrou reste en `observer` tant qu'ils ne sont pas remplacés
+   (§15 b) 4).
+
+### f) Fermer les anciennes adresses
+
+Conditions, toutes vérifiées par le domaine :
+- diagnostic admin : `via_cloudflare: true` et `remote_addr` = ton IP ;
+- un paiement de test confirmé (le rappel CinetPay arrive par
+  `api.tcheyna.com` : sinon il serait refusé en 403, sans alerte, et les
+  paiements resteraient « en attente ») ;
+- cron-job.org : dernière exécution à 200 par le domaine ;
+- les journaux `Accès hors Cloudflare` (§15) ne montrent plus d'accès
+  directs utiles.
+
+Alors :
+- `ORIGINE_VERROU = bloquer` (§15 c) ;
+- `CORS_ORIGINS` sans `https://tcheyna.onrender.com` ;
+- CSP du site sans `https://tcheyna-api.onrender.com`.
+Le site `tcheyna.onrender.com` reste joignable (Render ne permet pas de le
+couper sur l'offre gratuite) mais n'a plus le droit d'appeler l'API.
+
+### g) Retour arrière
+
+À tout moment : DNS → passer les CNAME en **DNS only** (gris) — le trafic va
+directement à Render, avec ses certificats — et `ORIGINE_VERROU = off`.
+Les adresses `onrender.com` n'ont jamais cessé de fonctionner. Si l'on
+revient à `onrender.com` comme adresse principale après le f), remettre
+aussi `https://tcheyna.onrender.com` dans `CORS_ORIGINS` et
+`https://tcheyna-api.onrender.com` dans la CSP, puis `VITE_API_URL` du site
+et la variable de dépôt Android.
+
 ## 17. Turnstile, preuve « humain » (lot C)
 
 **Pourquoi.** Les limites de débit comptent par IP et par identifiant : un
