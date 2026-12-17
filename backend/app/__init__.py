@@ -89,14 +89,6 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    # Derrière le répartiteur de Render, REMOTE_ADDR est l'IP du proxy :
-    # ProxyFix la remplace par l'entrée de X-Forwarded-For posée par le
-    # dernier proxy de confiance. Les entrées plus à gauche, écrites par le
-    # client, sont ignorées : elles sont falsifiables.
-    # Sous ProxyFix, le verrou d'origine (lot B, app/origine.py) remplace
-    # cette IP par CF-Connecting-IP quand la requête porte le jeton que seul
-    # Cloudflare ajoute, et bloque ou journalise les accès directs selon
-    # ORIGINE_VERROU.
     # Turnstile (lot C) : un mode mal orthographié laisserait croire à une
     # protection active ; mieux vaut refuser de démarrer.
     if app.config.get("TURNSTILE_MODE", "off") not in MODES_TURNSTILE:
@@ -105,6 +97,14 @@ def create_app(config_class=Config):
             f"(reçu : {app.config.get('TURNSTILE_MODE')!r})."
         )
 
+    # Derrière le répartiteur de Render, REMOTE_ADDR est l'IP du proxy :
+    # ProxyFix la remplace par l'entrée de X-Forwarded-For posée par le
+    # dernier proxy de confiance. Les entrées plus à gauche, écrites par le
+    # client, sont ignorées : elles sont falsifiables.
+    # Sous ProxyFix, le verrou d'origine (lot B, app/origine.py) remplace
+    # cette IP par CF-Connecting-IP quand la requête porte le jeton que seul
+    # Cloudflare ajoute, et bloque ou journalise les accès directs selon
+    # ORIGINE_VERROU.
     app.wsgi_app = OrigineCloudflare(
         app.wsgi_app,
         lire_jetons(app.config.get("ORIGINE_JETONS", "")),

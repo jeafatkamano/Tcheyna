@@ -364,6 +364,13 @@ FENETRE_ECHECS_SECONDES = 15 * 60
 ERREURS_STOCKAGE = (OSError, RedisError, StorageError)
 
 
+def _stockage_echecs():
+    """Le stockage que les limites utilisent en ce moment : Redis, ou le
+    repli en mémoire de flask-limiter quand Redis est tombé (sans quoi chaque
+    connexion paierait un délai de connexion à un Redis mort)."""
+    return limiter.limiter.storage
+
+
 def _cles_echecs_de_connexion():
     identifiant = _telephone_de_connexion() or _email_saisi()
     return (
@@ -377,15 +384,28 @@ def _cles_echecs_de_connexion():
 def _compter_echec_de_connexion():
     try:
         for cle, _ in _cles_echecs_de_connexion():
-            limiter.storage.incr(cle, FENETRE_ECHECS_SECONDES)
+            _stockage_echecs().incr(cle, FENETRE_ECHECS_SECONDES)
     except ERREURS_STOCKAGE as exc:  # stockage injoignable : les limites restent
+        current_app.logger.warning("Compteur d'échecs de connexion indisponible (%s).",
+                                   exc.__class__.__name__)
+
+
+def _oublier_echecs_de_connexion():
+    """Après une connexion réussie, l'identifiant repart de zéro : quelques
+    fautes de frappe n'imposent pas le widget à la connexion suivante. Le
+    compteur par IP, lui, reste (un robot qui réussit sur un compte continue
+    d'être compté sur les autres)."""
+    try:
+        cle, _ = _cles_echecs_de_connexion()[0]
+        _stockage_echecs().clear(cle)
+    except ERREURS_STOCKAGE as exc:
         current_app.logger.warning("Compteur d'échecs de connexion indisponible (%s).",
                                    exc.__class__.__name__)
 
 
 def _trop_d_echecs_de_connexion():
     try:
-        return any(limiter.storage.get(cle) >= seuil
+        return any(_stockage_echecs().get(cle) >= seuil
                    for cle, seuil in _cles_echecs_de_connexion())
     except ERREURS_STOCKAGE as exc:
         current_app.logger.warning("Compteur d'échecs de connexion indisponible (%s).",
@@ -429,6 +449,7 @@ def login(corps):
 
     user.last_login_at = datetime.utcnow()
     db.session.commit()
+    _oublier_echecs_de_connexion()
 
     return jsonify({
         "message": "Connexion réussie",

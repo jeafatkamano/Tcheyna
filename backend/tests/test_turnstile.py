@@ -39,7 +39,7 @@ def reglage_turnstile(request, monkeypatch):
 @pytest.fixture
 def siteverify(reseau):
     """`siteverify(succes=True, hote=…, codes=…, action=…)` simule la réponse."""
-    def repondre(succes=True, hote="tcheyna.com", codes=(), action="", status=200,
+    def repondre(succes=True, hote="tcheyna.com", codes=(), action="register", status=200,
                  exception=None):
         reseau.repondre("POST", URL, status=status, exception=exception, json={
             "success": succes, "hostname": hote, "error-codes": list(codes),
@@ -85,7 +85,7 @@ def test_siteverify_recoit_secret_jeton_et_ip(client, monkeypatch):
         recu.update(url=url, data=data, timeout=timeout)
         reponse = requests.Response()
         reponse.status_code = 200
-        reponse._content = b'{"success": true, "hostname": "tcheyna.com"}'
+        reponse._content = b'{"success": true, "hostname": "tcheyna.com", "action": "register"}'
         return reponse
 
     monkeypatch.setattr(turnstile.requests, "post", faux_post)
@@ -120,6 +120,19 @@ def test_hote_localhost_de_l_apk_accepte(client, siteverify):
 def test_jeton_d_une_autre_action_refuse(client, siteverify):
     siteverify(action="login")
     assert _inscription(client, headers=ENTETE).status_code == 403
+
+
+def test_jeton_sans_action_refuse(client, siteverify):
+    siteverify(action="")
+    assert _inscription(client, headers=ENTETE).status_code == 403
+
+
+@pytest.mark.parametrize("code", ["invalid-input-secret", "missing-input-secret"])
+def test_secret_refuse_par_cloudflare_sert_et_alerte(client, siteverify, caplog, code):
+    siteverify(succes=False, codes=[code])
+    with caplog.at_level(logging.ERROR, logger="tcheyna.turnstile"):
+        assert _inscription(client, headers=ENTETE).status_code == 201
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
 
 
 def test_jeton_de_la_bonne_action_accepte(client, siteverify):
@@ -251,6 +264,18 @@ def test_connexion_apres_echecs_avec_jeton_valide(client, locataire, siteverify)
     assert reponse.status_code == 200
 
 
+def test_connexion_reussie_remet_l_identifiant_a_zero(client, locataire, siteverify):
+    from tests.conftest import MOT_DE_PASSE
+    siteverify(action="login")
+    for _ in range(auth.SEUIL_ECHECS_PAR_IDENTIFIANT):
+        _connexion(client, email=locataire.email)
+    assert client.post("/api/auth/login",
+                       json={"email": locataire.email, "password": MOT_DE_PASSE},
+                       headers=ENTETE).status_code == 200
+    # Une faute de frappe ensuite : pas de widget exigé.
+    assert _connexion(client, email=locataire.email).status_code == 401
+
+
 def test_compteur_d_echecs_expire(client, monkeypatch):
     for _ in range(auth.SEUIL_ECHECS_PAR_IDENTIFIANT):
         _connexion(client)
@@ -271,8 +296,8 @@ def test_compteur_sans_email_en_clair(client):
 def test_stockage_injoignable_connexion_sans_widget(client, monkeypatch):
     def panne(*_a, **_k):
         raise ConnectionError("redis injoignable")
-    monkeypatch.setattr(limiter.storage, "incr", panne)
-    monkeypatch.setattr(limiter.storage, "get", panne)
+    monkeypatch.setattr(limiter.limiter.storage, "incr", panne)
+    monkeypatch.setattr(limiter.limiter.storage, "get", panne)
     for _ in range(5):
         assert _connexion(client).status_code == 401
 

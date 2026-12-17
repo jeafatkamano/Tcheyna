@@ -39,6 +39,10 @@ LONGUEUR_MAX_JETON = 4096
 ACTION_REQUISE = "verifier_robot"
 # Erreurs de Siteverify qui viennent de Cloudflare, pas du jeton.
 ERREURS_SERVICE = frozenset({"internal-error"})
+# Erreurs de notre configuration (secret faux ou absent) : traitées comme une
+# panne (requête servie) mais journalisées en erreur, sinon le mode `bloquer`
+# refuserait tout le monde sans alarme.
+ERREURS_CONFIGURATION = frozenset({"invalid-input-secret", "missing-input-secret"})
 
 journal = logging.getLogger("tcheyna.turnstile")
 
@@ -66,9 +70,9 @@ def mode_actif():
 def verifier(jeton, ip, action=None):
     """Fait vérifier `jeton` par Siteverify. Renvoie un `Resultat`.
 
-    `action` : si le client a nommé l'action du widget (`register`,
-    `login`…), elle doit correspondre à la route : un jeton obtenu pour la
-    connexion ne sert pas à l'inscription."""
+    `action` : l'action du widget (`register`, `login`…) doit être celle de
+    la route : un jeton obtenu pour la connexion ne sert pas à
+    l'inscription. Le client nomme donc toujours l'action du widget."""
     cfg = current_app.config
     try:
         reponse = requests.post(
@@ -106,10 +110,14 @@ def verifier(jeton, ip, action=None):
             journal.warning("Jeton Turnstile émis pour un hôte non autorisé (%s).", hote[:100])
             return Resultat.REFUSE
         action_jeton = str(corps.get("action") or "")
-        if action and action_jeton and action_jeton != action:
+        if action and action_jeton != action:
             journal.warning("Jeton Turnstile émis pour une autre action (%s).", action_jeton[:50])
             return Resultat.REFUSE
         return Resultat.OK
+    if ERREURS_CONFIGURATION.intersection(codes):
+        journal.error("TURNSTILE_SECRET refusé par Cloudflare (%s) : vérification "
+                      "impossible, requête servie (RUNBOOK §17).", ", ".join(codes)[:200])
+        return Resultat.INDISPONIBLE
     if ERREURS_SERVICE.intersection(codes):
         journal.warning("Siteverify : erreur interne de Cloudflare : requête servie.")
         return Resultat.INDISPONIBLE

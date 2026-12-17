@@ -842,6 +842,22 @@ absent ou refusé : servi et journalisé), `bloquer` (400 ou 403 avec
 servie et l'incident journalisé : une panne chez Cloudflare ne ferme pas
 l'inscription.
 
+**Risques acceptés.**
+- `localhost` est un hôte autorisé du widget, pour l'application Android.
+  Quelqu'un peut donc obtenir des jetons valides depuis une page sur sa propre
+  machine avec la clé de site (publique) : un robot sérieux qui fait résoudre
+  le widget reste possible. Turnstile arrête les robots simples ; les limites
+  de débit et les quotas de SMS restent la défense de fond.
+- Après 3 échecs sur un identifiant, le widget est exigé pour lui pendant
+  15 minutes, même depuis une autre IP. Un tiers peut donc l'imposer sur un
+  compte en échouant 3 fois : le titulaire résout un widget de plus, rien de
+  pire. Une connexion réussie remet le compteur de l'identifiant à zéro.
+
+**Coût de `bloquer` pour les anciens APK.** Un APK sans widget n'envoie pas
+de jeton : en `bloquer`, il ne peut plus s'inscrire, recevoir un OTP ni
+demander un nouveau mot de passe (400), et ne se connecte qu'en dessous du
+seuil d'échecs. D'où l'étape `observer` (c) et son critère de bascule.
+
 **Quand.** Le code de l'API (lot C, partie API) ne change rien tant que
 `TURNSTILE_SECRET` est vide. Le client (lot C, partie web) affiche le widget
 dès que `VITE_TURNSTILE_SITE_KEY` est renseignée.
@@ -878,8 +894,12 @@ dès que `VITE_TURNSTILE_SITE_KEY` est renseignée.
    - `Requête sans jeton Turnstile` : anciens APK ou robots ;
    - `Jeton Turnstile refusé` : robots, ou hostnames du a) 1 incomplets
      (`hôte non autorisé` dans le message).
-4. Quand il ne reste que de rares anciens APK : `TURNSTILE_MODE` = `bloquer`
-   → Save. Vérifier :
+4. Critère de bascule : sur les 3 derniers jours, les lignes `Requête sans
+   jeton Turnstile` représentent moins de 5 % des inscriptions et envois d'OTP
+   (comparer au nombre de lignes `POST /api/auth/register` et `send-otp` des
+   journaux d'accès), et le nouvel APK est publié depuis au moins une semaine
+   (prévenir les utilisateurs de mettre à jour). Alors `TURNSTILE_MODE` =
+   `bloquer` → Save. Vérifier :
    `curl -i -X POST https://api.tcheyna.com/api/auth/mot-de-passe-oublie
    -H 'Content-Type: application/json' -d '{"phone":"622000000"}'` → `400`
    avec `"action_requise": "verifier_robot"` ; une inscription depuis le site
