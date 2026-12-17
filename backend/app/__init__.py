@@ -14,6 +14,7 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from app.origine import OrigineCloudflare, lire_jetons
 from config import Config, options_stockage_limites
 
 db = SQLAlchemy()
@@ -91,6 +92,15 @@ def create_app(config_class=Config):
     # ProxyFix la remplace par l'entrée de X-Forwarded-For posée par le
     # dernier proxy de confiance. Les entrées plus à gauche, écrites par le
     # client, sont ignorées : elles sont falsifiables.
+    # Sous ProxyFix, le verrou d'origine (lot B, app/origine.py) remplace
+    # cette IP par CF-Connecting-IP quand la requête porte le jeton que seul
+    # Cloudflare ajoute, et bloque ou journalise les accès directs selon
+    # ORIGINE_VERROU.
+    app.wsgi_app = OrigineCloudflare(
+        app.wsgi_app,
+        lire_jetons(app.config.get("ORIGINE_JETONS", "")),
+        app.config.get("ORIGINE_VERROU", "off"),
+    )
     sauts = app.config.get("TRUSTED_PROXY_HOPS", 0)
     if sauts > 0:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=sauts, x_proto=0, x_host=0,

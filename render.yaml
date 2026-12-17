@@ -61,6 +61,16 @@ services:
       # — RUNBOOK §14. `memory://` reste le dépannage (compteurs par worker).
       - key: RATELIMIT_STORAGE_URI
         sync: false
+      # Lot B : verrou d'origine Cloudflare (RUNBOOK §15). Jeton(s) que la
+      # Transform Rule de Cloudflare pose dans X-Origine-Jeton (secret, ≥ 32
+      # caractères, plusieurs séparés par des virgules pendant une rotation).
+      # Une requête qui le porte prend CF-Connecting-IP comme IP client.
+      - key: ORIGINE_JETONS
+        sync: false
+      # off (défaut) | observer (accès directs journalisés) | bloquer (403
+      # sauf /health). Ne passer à `bloquer` qu'après §15, étapes 3 à 5.
+      - key: ORIGINE_VERROU
+        value: "off"
 
       # Chaîne de connexion PostgreSQL (Supabase) — à renseigner dans le
       # tableau de bord. Sans elle, l'API refuse de démarrer : le repli SQLite

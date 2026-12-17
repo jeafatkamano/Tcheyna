@@ -759,3 +759,70 @@ et une `limites_consequence` qui rappelle que les compteurs sont par worker.
 - Panne longue, ou pour couper Upstash : remettre
   `RATELIMIT_STORAGE_URI = memory://` dans Render. Il n'y a aucune donnée à
   migrer, ce ne sont que des compteurs.
+
+## 15. Verrou d'origine Cloudflare (lot B)
+
+**Pourquoi.** Derrière Cloudflare, l'API verrait l'IP d'un serveur Cloudflare :
+toutes les limites par IP (connexion, inscription, OTP) seraient partagées par
+des milliers de clients. Et `tcheyna-api.onrender.com` resterait joignable en
+direct, à côté du pare-feu de Cloudflare, avec un `CF-Connecting-IP` forgé.
+Cloudflare ajoute donc à chaque requête un en-tête secret, `X-Origine-Jeton` :
+une requête qui le porte vient de Cloudflare, et son `CF-Connecting-IP` devient
+l'IP client. Les autres sont, selon `ORIGINE_VERROU`, servies (`off`),
+servies et journalisées (`observer`) ou refusées en 403 (`bloquer`).
+`/health` est toujours servi (contrôle de santé de Render).
+
+**Quand.** Après la bascule DNS (le domaine de l'API passe par Cloudflare,
+proxy orange). Avant, laisser `ORIGINE_VERROU = off` : rien ne change.
+
+### a) Jeton
+
+1. Générer : `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+   (distinct de tous les autres secrets ; l'API refuse de démarrer sinon).
+2. Render → `tcheyna-api` → Environment → `ORIGINE_JETONS` = le jeton → Save.
+3. Cloudflare → le domaine → Rules → Transform Rules → **Modify Request
+   Header** → Create rule :
+   - nom : `Jeton d'origine API` ;
+   - si : Hostname **equals** le nom de l'API (ex. `api.tcheyna.com`) ;
+   - action : **Set static**, en-tête `X-Origine-Jeton`, valeur = le jeton ;
+   - Deploy. (« Set » écrase toute valeur envoyée par un client.)
+
+### b) Observer
+
+1. Render → `ORIGINE_VERROU` = `observer` → Save (redéploie).
+2. Ouvrir `GET /api/admin/diagnostic` **par le domaine Cloudflare** :
+   `reseau.via_cloudflare` doit valoir `true` et `reseau.remote_addr` ta
+   propre IP publique (comparer avec un site « quelle est mon IP »).
+   `false` : la règle du a) 3 ne s'applique pas (hostname, valeur).
+3. Basculer sur le domaine tous ceux qui appellent encore `onrender.com` :
+   - CinetPay : `CINETPAY_NOTIFY_URL` dans Render ;
+   - cron-job.org : URL de la tâche des nuits ;
+   - site : `VITE_API_URL` et la CSP (`img-src`, `connect-src`) du site ;
+   - Android : `VITE_API_URL` de `.github/workflows/android-apk.yml`, puis
+     nouvel APK. Les APK déjà installés appellent `onrender.com` jusqu'à leur
+     mise à jour.
+4. Laisser tourner **au moins une semaine**. Render → Logs, chercher
+   `Accès hors Cloudflare` : chaque ligne donne la méthode et le chemin d'un
+   accès direct (ni IP, ni jeton). Il ne doit plus rester que d'éventuels
+   anciens APK, ou des robots.
+
+### c) Bloquer
+
+1. Render → `ORIGINE_VERROU` = `bloquer` → Save.
+2. Vérifier : `curl -i https://tcheyna-api.onrender.com/api/listings/` →
+   `403` ; `curl -i https://tcheyna-api.onrender.com/health` → `200` ; le site
+   et l'application fonctionnent normalement ; diagnostic par le domaine :
+   `via_cloudflare: true`.
+
+### d) Rotation du jeton
+
+1. Render : `ORIGINE_JETONS` = `ancien,nouveau` → Save.
+2. Cloudflare : remplacer la valeur de la règle par `nouveau`.
+3. Une fois le diagnostic à `via_cloudflare: true`, Render : `ORIGINE_JETONS`
+   = `nouveau`.
+
+### e) Retour arrière
+
+Render → `ORIGINE_VERROU` = `off` → Save : tout est servi comme avant le
+lot B, l'IP client revient à `X-Forwarded-For` (`TRUSTED_PROXY_HOPS`).
+
