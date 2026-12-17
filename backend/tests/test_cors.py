@@ -192,6 +192,21 @@ def test_preflight_ne_renvoie_que_les_entetes_autorises(client):
     assert reponse.headers["Access-Control-Allow-Headers"] == "Content-Type"
 
 
+@pytest.mark.parametrize("chemin", ["/api/auth/register", "/api/auth/login",
+                                    "/api/auth/send-otp", "/api/auth/mot-de-passe-oublie"])
+def test_preflight_accorde_l_entete_turnstile(client, chemin):
+    # Lot C : le client web envoie le jeton dans X-Turnstile-Jeton, depuis une
+    # autre origine que l'API. Refusé au préflight, la requête n'arriverait
+    # jamais au serveur.
+    reponse = preflight(client, chemin, ORIGINE_WEB, "POST",
+                        "Content-Type, X-Turnstile-Jeton")
+
+    assert reponse.status_code == 200
+    assert reponse.headers["Access-Control-Allow-Origin"] == ORIGINE_WEB
+    accordes = {e.strip().lower() for e in reponse.headers["Access-Control-Allow-Headers"].split(",")}
+    assert accordes == {"content-type", "x-turnstile-jeton"}
+
+
 @pytest.mark.parametrize("origine", ORIGINES_REFUSEES)
 @pytest.mark.parametrize(("chemin", "methode"), ROUTES_PREFLIGHT)
 def test_preflight_origine_refusee(client, origine, chemin, methode):
