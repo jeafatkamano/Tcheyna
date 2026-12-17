@@ -112,6 +112,7 @@ function Verification({ telephone, locataire, suite }: { telephone: string; loca
           )}
         </div>
 
+        {sms.zoneRobot}
         {erreur && (
           <div className="mt-3">
             <MessageErreur message={erreur} />

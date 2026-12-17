@@ -41,6 +41,7 @@ import { useAuth } from "../context/AuthContext";
 import { useGeo } from "../hooks/useGeo";
 import { fixerDestinationApresInscription } from "../lib/apresInscription";
 import { transitionPage } from "../lib/transitions";
+import { useTurnstile } from "../securite/useTurnstile";
 
 type RoleInscription = Exclude<Role, "admin">;
 
@@ -111,6 +112,7 @@ export function RegisterPage({ roleImpose, onInscrit }: Props = {}) {
   const location = useLocation();
   const [params] = useSearchParams();
   const { inscrire } = useAuth();
+  const robot = useTurnstile("register", { precharger: true });
 
   const roleInitial = roleImpose ?? (params.get("role") as RoleInscription) ?? "tenant";
   const [role, setRole] = useState<RoleInscription>(
@@ -218,14 +220,15 @@ export function RegisterPage({ roleImpose, onInscrit }: Props = {}) {
 
     setEnCours(true);
     try {
-      await inscrire({
+      const donnees = {
         ...form,
         full_name: form.full_name.trim(),
         email: form.email.trim(),
         role,
         phone: form.phone.trim() || undefined,
         quartier: form.quartier || undefined,
-      });
+      };
+      await robot.proteger((jeton) => inscrire(donnees, jeton));
     } catch (err) {
       fixerDestinationApresInscription(null);
       const { general, champs } = analyserErreur(err);
@@ -307,6 +310,8 @@ export function RegisterPage({ roleImpose, onInscrit }: Props = {}) {
         <div className="mt-5">
           <MessageErreur message={erreur} />
         </div>
+        {/* Toujours monté : le jeton est demandé à l'envoi de l'étape 2. */}
+        {robot.zone}
 
         <div className="flex-1 min-h-8" />
 

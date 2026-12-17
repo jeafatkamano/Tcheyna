@@ -223,16 +223,20 @@ describe("RegisterPage, envoi", () => {
     await remplirEtape1();
     await remplirEtape2();
     expect(inscrire).toHaveBeenCalledOnce();
-    expect(inscrire).toHaveBeenCalledWith({
-      full_name: "Aminata Diallo",
-      email: "aminata@exemple.com",
-      phone: "622 52 92 52",
-      password: "un-bon-secret",
-      pays: "Guinée",
-      ville: "Conakry",
-      quartier: undefined,
-      role: "tenant",
-    });
+    // Sans clé Turnstile dans les tests : aucun jeton (2e argument).
+    expect(inscrire).toHaveBeenCalledWith(
+      {
+        full_name: "Aminata Diallo",
+        email: "aminata@exemple.com",
+        phone: "622 52 92 52",
+        password: "un-bon-secret",
+        pays: "Guinée",
+        ville: "Conakry",
+        quartier: undefined,
+        role: "tenant",
+      },
+      undefined,
+    );
     expect(router.state.location.pathname).toBe("/inscription/verification");
     expect(router.state.location.state).toEqual({ suite: "/onboarding/tenant" });
   });
@@ -241,7 +245,10 @@ describe("RegisterPage, envoi", () => {
     const router = ouvrir("/inscription?role=landlord");
     await remplirEtape1({ phone: "" });
     await remplirEtape2();
-    expect(inscrire).toHaveBeenCalledWith(expect.objectContaining({ phone: undefined, role: "landlord" }));
+    expect(inscrire).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: undefined, role: "landlord" }),
+      undefined,
+    );
     expect(router.state.location.pathname).toBe("/onboarding/owner");
   });
 

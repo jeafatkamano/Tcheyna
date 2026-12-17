@@ -874,14 +874,24 @@ dès que `VITE_TURNSTILE_SITE_KEY` est renseignée.
 
 ### b) Clients d'abord
 
-1. Site : Render → `tcheyna` (site statique) → Environment →
-   `VITE_TURNSTILE_SITE_KEY` = la Site Key → Save (reconstruit le site).
-2. Android : GitHub → Settings → Secrets and variables → Actions →
+1. CSP du site (à faire **avant** la clé, sinon le navigateur bloque le
+   script) : Render → `tcheyna` (site statique) → Settings → **Headers** →
+   ligne `/*` `Content-Security-Policy` → remplacer la valeur par celle de
+   `render.yaml` (une seule ligne, directives séparées par `; `). Elle ajoute
+   `https://challenges.cloudflare.com` à `script-src` et un `frame-src`.
+   Vérifier : `curl -sI https://tcheyna.com | grep -i content-security`
+   contient `challenges.cloudflare.com` deux fois.
+2. Site : même service → Environment → `VITE_TURNSTILE_SITE_KEY` = la Site
+   Key → Save (reconstruit le site).
+3. Android : GitHub → Settings → Secrets and variables → Actions →
    **Variables** → `VITE_TURNSTILE_SITE_KEY` = la Site Key, puis nouvel APK
-   (workflow « APK Android »).
-3. Vérifier : la page d'inscription affiche le widget (case ou rien du tout,
-   selon Cloudflare) ; DevTools → Network : les inscriptions envoient
-   l'en-tête `X-Turnstile-Jeton`.
+   (workflow « APK Android »). La WebView n'applique pas la CSP de Render.
+4. Vérifier : le widget est invisible tant que Cloudflare ne doute pas
+   (mode `interaction-only`) : une case n'apparaît que pour un visiteur
+   suspect. DevTools → Network : une inscription envoie l'en-tête
+   `X-Turnstile-Jeton` ; une connexion normale ne charge pas
+   `challenges.cloudflare.com` (le widget n'y sert qu'après un refus de
+   l'API, au-delà du seuil d'échecs).
 
 ### c) API : observer, puis bloquer
 

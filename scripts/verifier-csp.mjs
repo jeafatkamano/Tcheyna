@@ -10,7 +10,9 @@
  *   • un <script> inline, un <style> ou un attribut on…= / style= d'une page
  *     HTML du build n'a pas son empreinte sha256 dans la directive voulue ;
  *   • la CSP contient 'unsafe-inline' ou 'unsafe-eval' ;
- *   • l'origine de VITE_API_URL manque à connect-src ou à img-src.
+ *   • l'origine de VITE_API_URL manque à connect-src ou à img-src ;
+ *   • https://challenges.cloudflare.com manque à script-src ou à frame-src
+ *     (widget Turnstile, lot C).
  * Le message donne l'empreinte à recopier dans render.yaml.
  *
  * Sans dépendance : render.yaml est lu par un analyseur minimal, limité à la
@@ -23,6 +25,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const ORIGINE_TURNSTILE = "https://challenges.cloudflare.com";
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function sansGuillemets(texte) {
@@ -159,6 +162,13 @@ function verifier(dossierDist) {
   const api = new URL(apiUrl).origin;
   for (const d of ["connect-src", "img-src"]) {
     if (!sources(d).includes(api)) erreurs.push(`${d} ne contient pas l'origine de l'API (${api}).`);
+  }
+
+  // Widget Turnstile (lot C) : son script et son iframe viennent de là.
+  for (const d of ["script-src", "frame-src"]) {
+    if (!sources(d).includes(ORIGINE_TURNSTILE)) {
+      erreurs.push(`${d} ne contient pas ${ORIGINE_TURNSTILE} (widget Turnstile).`);
+    }
   }
 
   for (const page of pagesHtml(dossierDist)) {
