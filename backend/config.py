@@ -95,6 +95,17 @@ class Config:
     ORIGINE_JETONS = os.getenv("ORIGINE_JETONS", "")
     ORIGINE_VERROU = os.getenv("ORIGINE_VERROU", "off").strip().lower()
 
+    # ─── Turnstile, preuve « humain » (lot C, RUNBOOK §17) ───
+    # Secret du widget Cloudflare (vide : aucune vérification). Le mode dit
+    # quoi faire d'un jeton absent ou refusé : off, observer (servi et
+    # journalisé), bloquer (400/403 `verifier_robot`). Les hôtes sont ceux où
+    # le widget peut s'afficher ; localhost = l'APK (Capacitor sert ses
+    # écrans depuis https://localhost).
+    TURNSTILE_SECRET = os.getenv("TURNSTILE_SECRET", "").strip()
+    TURNSTILE_MODE = os.getenv("TURNSTILE_MODE", "off").strip().lower()
+    TURNSTILE_HOTES = os.getenv("TURNSTILE_HOTES",
+                                "tcheyna.com,tcheyna.onrender.com,localhost")
+
     # ─── Codes OTP ──────────────────────────────────────────
     # Clé du HMAC qui protège les codes OTP en base. Vide : dérivée de
     # SECRET_KEY. Une clé dédiée permet de changer l'une sans l'autre ; la
@@ -178,6 +189,13 @@ LONGUEUR_MIN_SECRET = 32
 # Valeurs de repli de Config, ou d'exemple de .env.example. Le dépôt est
 # public : une clé connue de tous permet de signer soi-même un JWT
 # administrateur, ou de recalculer le HMAC des codes OTP.
+# Clés secrètes de test publiées par Cloudflare pour Turnstile.
+SECRETS_TEST_TURNSTILE = frozenset({
+    "1x0000000000000000000000000000000AA",
+    "2x0000000000000000000000000000000AA",
+    "3x0000000000000000000000000000000AA",
+})
+
 SECRETS_CONNUS = frozenset({
     "dev-secret-a-changer-en-production",
     "dev-jwt-secret-a-changer",
@@ -294,6 +312,24 @@ class ProductionConfig(Config):
             raise RuntimeError(
                 "Les jetons d'ORIGINE_JETONS doivent être distincts des autres "
                 "secrets : générez-en un à part."
+            )
+
+        # Turnstile (lot C) : un mode actif sans secret ne vérifierait rien ;
+        # une clé de test publique laisserait passer tous les robots.
+        turnstile = self.TURNSTILE_SECRET
+        if self.TURNSTILE_MODE != "off" and not turnstile:
+            raise RuntimeError(
+                f"TURNSTILE_MODE={self.TURNSTILE_MODE} exige TURNSTILE_SECRET "
+                "(RUNBOOK §17)."
+            )
+        if turnstile in SECRETS_TEST_TURNSTILE:
+            raise RuntimeError(
+                "TURNSTILE_SECRET est une clé de test publique de Cloudflare : "
+                "utilisez la clé secrète du widget (RUNBOOK §17)."
+            )
+        if turnstile and turnstile in autres.union(jetons_origine):
+            raise RuntimeError(
+                "TURNSTILE_SECRET doit être distinct des autres secrets."
             )
 
         # Limites de débit (lot A) : `memory://` reste accepté (dépannage
