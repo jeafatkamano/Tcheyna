@@ -85,6 +85,16 @@ class Config:
     # de GET /api/admin/diagnostic.
     TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
 
+    # ─── Verrou d'origine Cloudflare (lot B, RUNBOOK §15) ───
+    # Jetons que la Transform Rule de Cloudflare pose dans X-Origine-Jeton
+    # (plusieurs, séparés par des virgules, pendant une rotation). Une requête
+    # qui en porte un est passée par Cloudflare : son CF-Connecting-IP devient
+    # l'IP client. ORIGINE_VERROU dit quoi faire des autres (accès directs à
+    # onrender.com) : off (servies), observer (servies et journalisées),
+    # bloquer (403, sauf /health).
+    ORIGINE_JETONS = os.getenv("ORIGINE_JETONS", "")
+    ORIGINE_VERROU = os.getenv("ORIGINE_VERROU", "off").strip().lower()
+
     # ─── Codes OTP ──────────────────────────────────────────
     # Clé du HMAC qui protège les codes OTP en base. Vide : dérivée de
     # SECRET_KEY. Une clé dédiée permet de changer l'une sans l'autre ; la
@@ -263,6 +273,28 @@ class ProductionConfig(Config):
                 "JWT_SECRET_KEY et OTP_HMAC_KEY : générez-en un à part."
             )
         self.TACHES_NOCTURNES_JETON = jeton
+
+        # Verrou d'origine (lot B) : actif, il lui faut des jetons forts et
+        # distincts des autres secrets (ils sont saisis chez Cloudflare).
+        jetons_origine = [j.strip() for j in self.ORIGINE_JETONS.split(",") if j.strip()]
+        if self.ORIGINE_VERROU != "off" and not jetons_origine:
+            raise RuntimeError(
+                f"ORIGINE_VERROU={self.ORIGINE_VERROU} exige ORIGINE_JETONS "
+                "(RUNBOOK §15), sinon toutes les requêtes seraient refusées "
+                "ou journalisées."
+            )
+        if any(not _secret_valide(j) for j in jetons_origine):
+            raise RuntimeError(
+                f"Un jeton d'ORIGINE_JETONS est trop court (moins de {LONGUEUR_MIN_SECRET} "
+                "caractères) ou égal à une valeur d'exemple publique. Générez-en un avec : "
+                'python -c "import secrets; print(secrets.token_urlsafe(32))"'
+            )
+        autres = {self.SECRET_KEY, self.JWT_SECRET_KEY, self.OTP_HMAC_KEY, jeton} - {""}
+        if autres.intersection(jetons_origine):
+            raise RuntimeError(
+                "Les jetons d'ORIGINE_JETONS doivent être distincts des autres "
+                "secrets : générez-en un à part."
+            )
 
         # Limites de débit (lot A) : `memory://` reste accepté (dépannage
         # documenté, RUNBOOK §14), mais la production doit compter dans Redis.
