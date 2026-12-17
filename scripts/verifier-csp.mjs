@@ -125,9 +125,16 @@ const cle = (e) => `${e.path} ${e.name.toLowerCase()}: ${e.value}`;
 /** Écarts entre les en-têtes de render.yaml et ceux de _headers. */
 export function comparerEntetes(render, pages) {
   const attendus = new Set(render.map(cle));
-  // Les règles en URL absolue (adresse *.pages.dev) n'existent que sur Pages.
-  const presents = new Set(pages.filter((e) => e.path.startsWith("/")).map(cle));
   const erreurs = [];
+  // Les règles en URL absolue (adresse *.pages.dev) n'existent que sur Pages
+  // et ne peuvent que retirer le site des moteurs de recherche : un en-tête
+  // de sécurité glissé là échapperait sinon à la comparaison.
+  for (const e of pages.filter((p) => !p.path.startsWith("/"))) {
+    if (e.name.toLowerCase() !== "x-robots-tag" || e.value !== "noindex") {
+      erreurs.push(`_headers : seul « X-Robots-Tag: noindex » est permis en URL absolue — ${cle(e).slice(0, 120)}`);
+    }
+  }
+  const presents = new Set(pages.filter((e) => e.path.startsWith("/")).map(cle));
   for (const k of attendus) if (!presents.has(k)) erreurs.push(`_headers : manque ou diffère de render.yaml — ${k.slice(0, 120)}`);
   for (const k of presents) if (!attendus.has(k)) erreurs.push(`_headers : absent de render.yaml — ${k.slice(0, 120)}`);
   return erreurs;
