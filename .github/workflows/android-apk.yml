@@ -41,7 +41,7 @@ jobs:
       # Même valeur que VITE_API_URL dans render.yaml : dans l'APK, un "/api"
       # relatif viserait la WebView elle-même. Variable du dépôt
       # (Settings → Secrets and variables → Actions → Variables) posée à la
-      # bascule Cloudflare (RUNBOOK §16 d) ; d'ici là, l'adresse Render.
+      # bascule Cloudflare (RUNBOOK §16 e) 6) ; d'ici là, l'adresse Render.
       VITE_API_URL: ${{ vars.VITE_API_URL || 'https://tcheyna-api.onrender.com/api' }}
       # Présent seulement si le secret existe (jamais sur une PR d'un fork).
       KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
