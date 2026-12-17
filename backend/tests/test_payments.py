@@ -9,6 +9,13 @@ from app.models import Conversation, Listing, Match, Notification, Payment
 from app.routes import payments
 
 
+@pytest.fixture
+def annonce(fabrique, bailleur):
+    """Annonce au dossier de certification complet : depuis le lot 1.23
+    (constat 3), une certification ne se paie pas sans pièce ni photo."""
+    return fabrique.annonce(bailleur, documents_urls="/uploads/titre-foncier.pdf")
+
+
 def test_tarifs_publics(client):
     reponse = client.get("/api/payments/tarifs")
     assert reponse.status_code == 200

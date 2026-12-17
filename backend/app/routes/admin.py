@@ -20,6 +20,7 @@ from app.models import (
     User,
 )
 from app.routes import role_required
+from app.routes.listings import _retirer
 from app.schemas import erreur_champ, valider_corps
 from app.schemas.admin import Decision, Remboursement, StatutCompte
 from app.schemas.payments import A_REMBOURSER, PAIEMENTS_HORS_PLATEFORME, REMBOURSE
@@ -358,12 +359,23 @@ def certifications_pending(current_user):
 @valider_corps(Decision)
 def certifier_annonce(current_user, listing_id, corps):
     """Accorde ou refuse le badge « Annonce Certifiée »."""
-    listing = Listing.query.get_or_404(listing_id)
+    Listing.query.get_or_404(listing_id)
+    # Relue sous verrou : le bailleur peut retirer une pièce ou une photo de
+    # l'annonce en examen, ce qui la sort de l'examen (`routes/listings.py`).
+    listing = db.session.execute(
+        select(Listing).where(Listing.id == listing_id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one()
     approuve = corps.approuve
     motif = corps.motif or None
 
     if not approuve and not motif:
         return jsonify({"error": "Un motif est requis pour refuser une certification"}), 400
+    # Constat 2 (lot 1.23) : seule une annonce en examen se certifie ou se
+    # refuse. Sinon un admin pouvait certifier une annonce sans dossier, ou
+    # consommer par un refus la re-soumission gratuite d'un bailleur (D4).
+    if listing.certification_status != "pending":
+        return jsonify({"error": "Cette annonce n'est pas en attente de certification"}), 409
 
     if approuve:
         listing.certification_status = "certified"
@@ -475,6 +487,32 @@ def list_users(current_user):
     }), 200
 
 
+# Constat 1 de la spécification (§4.2), lot 1.23 : un compte désactivé par un
+# admin gardait ses annonces dans la recherche et ouvertes aux candidatures,
+# alors que son profil répond 404. Elles sont retirées comme lors d'une
+# désactivation par le titulaire, mais seulement celles en ligne : une annonce
+# conclue (`matched`) garde son statut. Les candidatures restent inchangées
+# (D6, comme un retrait). Une réactivation ne les remet pas en ligne : le
+# titulaire le fait par `PUT /api/listings/<id>/reactiver`.
+DECISION_RETRAIT_DESACTIVATION = "compte_desactive"
+
+
+def _retirer_annonces_du_compte(admin, user_id):
+    """Retire les annonces en ligne de `user_id`, verrouillées dans l'ordre
+    des identifiants (comme `create_match`, qui verrouille l'annonce avant
+    d'y ajouter une candidature). L'appelant valide la transaction."""
+    annonces = db.session.execute(
+        select(Listing).where(Listing.landlord_id == user_id, Listing.status == "active",
+                              Listing.is_visible.is_(True))
+        .order_by(Listing.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all()
+    for annonce in annonces:
+        _retirer(annonce)
+        dp.consigner(admin, annonce.id, "annonce", DECISION_RETRAIT_DESACTIVATION)
+    return len(annonces)
+
+
 @admin_bp.route("/users/<string:user_id>/statut", methods=["PUT"])
 @admin_required
 @valider_corps(StatutCompte)
@@ -499,6 +537,7 @@ def basculer_statut(current_user, user_id, corps):
         # pour fraude gardait l'accès aux routes qui ne relisent pas
         # `is_active`. Une réactivation ne les ressuscite pas.
         user.revoquer_jetons()
+        _retirer_annonces_du_compte(current_user, user.id)
     db.session.commit()
 
     return jsonify({"message": "Compte activé" if user.is_active else "Compte désactivé",

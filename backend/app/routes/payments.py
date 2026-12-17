@@ -41,7 +41,7 @@ from app.models import (
     abonnements_passeport,
 )
 from app.routes import current_user_required
-from app.routes.listings import certification_a_payer
+from app.routes.listings import certification_a_payer, dossier_de_certification_incomplet
 from app.schemas import erreur_champ, valider_corps
 from app.schemas.payments import (
     A_REMBOURSER,
@@ -404,6 +404,11 @@ def initier_paiement(current_user, corps):
         if not listing.is_visible:
             return jsonify({"error": "Remettez l'annonce en ligne avant de régler "
                                      "sa certification"}), 409
+        # Constat 3 (lot 1.23) : mêmes exigences que `demander_certification`,
+        # avant de faire payer un examen qui ne pourrait pas s'ouvrir.
+        manque = dossier_de_certification_incomplet(listing)
+        if manque:
+            return jsonify({"error": manque}), 400
     if not montant or montant <= 0:
         return jsonify({"error": "Montant à payer indéterminé"}), 400
 
@@ -694,7 +699,13 @@ def _confirmer(paiement):
     if paiement.type_paiement == "certification" and paiement.listing:
         # Le paiement déclenche l'examen, pas la certification elle-même :
         # un vérificateur doit toujours contrôler les documents.
-        if paiement.listing.certification_status != "certified":
+        # Constat 3 (lot 1.23) : sans pièce ou sans photo (retirée entre
+        # l'initiation et la confirmation), l'annonce n'entre pas en examen.
+        # Le paiement réussi reste compté par `etats_certification` : la
+        # prochaine `demander_certification`, dossier complété, passe sans
+        # nouveau paiement.
+        if (paiement.listing.certification_status != "certified"
+                and not dossier_de_certification_incomplet(paiement.listing)):
             paiement.listing.certification_status = "pending"
             paiement.listing.certification_requested_at = datetime.utcnow()
 

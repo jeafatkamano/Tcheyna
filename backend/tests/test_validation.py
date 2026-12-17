@@ -638,7 +638,10 @@ def test_front_mise_en_relation(client, fabrique, locataire, bailleur, annonce, 
         "match_id": conclu.id, "note": 5, "commentaire": "Propriétaire réactif.",
     }).status_code == 201
 
-    # ModalePaiement : listing_id ou match_id, et une méthode.
+    # ModalePaiement : listing_id ou match_id, et une méthode. La certification
+    # exige un dossier complet (lot 1.23, constat 3).
+    annonce.documents_urls = "/uploads/titre-foncier.pdf"
+    db.session.commit()
     assert client.post("/api/payments/initier", headers=entetes(bailleur), json={
         "type_paiement": "certification", "listing_id": annonce.id, "methode": "orange_money",
     }).status_code == 200
