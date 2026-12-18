@@ -12,8 +12,13 @@
  *   • la CSP contient 'unsafe-inline' ou 'unsafe-eval' ;
  *   • l'origine de VITE_API_URL manque à connect-src ou à img-src ;
  *   • https://challenges.cloudflare.com manque à script-src ou à frame-src
- *     (widget Turnstile, lot C).
- * Le message donne l'empreinte à recopier dans render.yaml.
+ *     (widget Turnstile, lot C) ;
+ *   • le fichier _headers du build (Cloudflare Pages, lot D) ne reprend pas
+ *     exactement les en-têtes de render.yaml (même chemin, nom et valeur,
+ *     ni plus ni moins ; seules s'y ajoutent les règles en URL absolue) ;
+ *   • le build a un 404.html à sa racine : Pages cesserait de servir
+ *     index.html pour les routes de l'application monopage.
+ * Le message donne l'empreinte à recopier dans render.yaml et _headers.
  *
  * Sans dépendance : render.yaml est lu par un analyseur minimal, limité à la
  * forme qu'y prennent les en-têtes (`- path:` / `name:` / `value:`, valeur
@@ -91,6 +96,48 @@ export function lireRenderYaml(fichier = path.join(RACINE, "render.yaml")) {
     }
   }
   return { entetes, apiUrl };
+}
+
+/**
+ * Règles d'un fichier _headers de Cloudflare Pages, à plat :
+ * [{ path, name, value }]. Forme acceptée : une ligne de chemin en colonne 0,
+ * puis des lignes indentées `Nom: valeur` ; `#` commente une ligne.
+ */
+export function lireHeadersPages(fichier) {
+  const lignes = readFileSync(fichier, "utf8").replace(/\r\n/g, "\n").split("\n");
+  const entetes = [];
+  let chemin = null;
+  lignes.forEach((ligne, i) => {
+    if (ignorable(ligne)) return;
+    if (indentation(ligne) === 0) {
+      chemin = ligne.trim();
+      return;
+    }
+    const m = /^\s+([A-Za-z0-9-]+):\s*(.*)$/.exec(ligne);
+    if (!m || !chemin) throw new Error(`_headers, ligne ${i + 1} : forme non reconnue.`);
+    entetes.push({ path: chemin, name: m[1], value: m[2].trim() });
+  });
+  return entetes;
+}
+
+const cle = (e) => `${e.path} ${e.name.toLowerCase()}: ${e.value}`;
+
+/** Écarts entre les en-têtes de render.yaml et ceux de _headers. */
+export function comparerEntetes(render, pages) {
+  const attendus = new Set(render.map(cle));
+  const erreurs = [];
+  // Les règles en URL absolue (adresse *.pages.dev) n'existent que sur Pages
+  // et ne peuvent que retirer le site des moteurs de recherche : un en-tête
+  // de sécurité glissé là échapperait sinon à la comparaison.
+  for (const e of pages.filter((p) => !p.path.startsWith("/"))) {
+    if (e.name.toLowerCase() !== "x-robots-tag" || e.value !== "noindex") {
+      erreurs.push(`_headers : seul « X-Robots-Tag: noindex » est permis en URL absolue — ${cle(e).slice(0, 120)}`);
+    }
+  }
+  const presents = new Set(pages.filter((e) => e.path.startsWith("/")).map(cle));
+  for (const k of attendus) if (!presents.has(k)) erreurs.push(`_headers : manque ou diffère de render.yaml — ${k.slice(0, 120)}`);
+  for (const k of presents) if (!attendus.has(k)) erreurs.push(`_headers : absent de render.yaml — ${k.slice(0, 120)}`);
+  return erreurs;
 }
 
 /** Directives de la CSP : { "script-src": ["'self'", …], … }. */
@@ -171,6 +218,21 @@ function verifier(dossierDist) {
     }
   }
 
+  // Cloudflare Pages (lot D) : mêmes en-têtes que Render, et repli sur
+  // index.html préservé.
+  const fichierHeaders = path.join(dossierDist, "_headers");
+  try {
+    erreurs.push(...comparerEntetes(entetes, lireHeadersPages(fichierHeaders)));
+  } catch (e) {
+    erreurs.push(e.code === "ENOENT" ? "_headers absent du build (frontend/public/_headers)." : e.message);
+  }
+  try {
+    statSync(path.join(dossierDist, "404.html"));
+    erreurs.push("404.html à la racine du build : Pages ne servirait plus index.html pour les routes de l'application.");
+  } catch {
+    // Absent : c'est ce qu'on veut.
+  }
+
   for (const page of pagesHtml(dossierDist)) {
     const relatif = path.relative(dossierDist, page);
     for (const c of contenusInline(readFileSync(page, "utf8"))) {
@@ -196,9 +258,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const erreurs = verifier(dossier);
   if (erreurs.length) {
-    console.error("CSP de render.yaml incompatible avec le build :");
+    console.error("En-têtes de render.yaml / _headers incompatibles avec le build :");
     for (const e of erreurs) console.error(`  • ${e}`);
     process.exit(1);
   }
-  console.log(`CSP de render.yaml conforme au build (${dossier}).`);
+  console.log(`CSP de render.yaml et _headers conformes au build (${dossier}).`);
 }

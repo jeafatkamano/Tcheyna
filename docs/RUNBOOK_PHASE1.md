@@ -1093,3 +1093,119 @@ nouvelle dans `TURNSTILE_SECRET` → Save, avant la fin de ces 2 heures.
 
 `TURNSTILE_MODE` = `off` → Save : plus aucune vérification, le widget du site
 reste affiché mais son jeton est ignoré.
+
+## 18. Site sur Cloudflare Pages (lot D)
+
+**Cible.** `https://tcheyna.com` servi par Cloudflare Pages au lieu du site
+statique Render : les fichiers partent du réseau Cloudflare sans détour par
+Render, et les en-têtes de sécurité y sont posés par `frontend/public/_headers`
+(copie exacte de ceux de `render.yaml`, vérifiée par
+`scripts/verifier-csp.mjs`). L'API ne change pas.
+
+**Effet pour les utilisateurs : aucun.** L'adresse reste `tcheyna.com`, donc
+la même origine pour le navigateur : session, pages gardées hors ligne et
+file d'envoi hors ligne sont conservées, le service worker se met à jour au
+chargement suivant (`sw.js` en `no-cache`). Pas de reconnexion.
+
+**Prérequis.** §16 terminé (domaine sur Cloudflare) et lot C web mergé
+(CSP avec Turnstile). **Coût** : offre gratuite de Pages (500 builds par
+mois, bande passante illimitée).
+
+### a) Créer le projet Pages
+
+Cloudflare → Workers & Pages → Create → **Pages** → Connect to Git → GitHub :
+n'autoriser que le dépôt `Tcheyna`, puis Begin setup :
+
+| Réglage | Valeur |
+|---|---|
+| Project name | `tcheyna` (s'il est pris, noter le nom choisi : l'adresse devient `<nom>.pages.dev` partout ci-dessous) |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | `npm run build && node ../scripts/verifier-csp.mjs dist` |
+| Build output directory | `dist` |
+| Root directory (advanced) | `frontend` |
+
+Variables d'environnement (Production) :
+
+| Nom | Valeur |
+|---|---|
+| `NODE_VERSION` | `20.18.0` |
+| `VITE_API_URL` | `https://api.tcheyna.com/api` |
+| `VITE_TURNSTILE_SITE_KEY` | la même Site Key que dans Render (§17 b) |
+
+Save and Deploy. Pages installe lui-même les dépendances
+(`package-lock.json`) avant la commande de build. La vérification des
+en-têtes fait échouer le déploiement si `_headers` et `render.yaml`
+divergent : le site en ligne n'est alors pas remplacé.
+
+Puis, dans le projet → Settings → Builds :
+- **Branch control** → Preview branches : **None**. Une prévisualisation ne
+  pourrait de toute façon pas appeler l'API (CORS limité à `tcheyna.com`) et
+  chaque build compte dans les 500 du mois.
+- **Build watch paths** → Include : `frontend/*`, `scripts/*`, `render.yaml`.
+
+### b) Vérifier sur `tcheyna.pages.dev`, avant la bascule
+
+```bash
+P=https://tcheyna.pages.dev
+ENTETES='^(content-security-policy|x-content-type-options|referrer-policy|permissions-policy):'
+# Mêmes en-têtes de sécurité que le site actuel : aucune ligne affichée.
+diff <(curl -sI https://tcheyna.com | tr -d '\r' | grep -iE "$ENTETES" | sort) \
+     <(curl -sI $P | tr -d '\r' | grep -iE "$ENTETES" | sort)
+curl -sI $P | grep -i x-robots-tag                  # noindex
+curl -sI $P/tenant/dashboard | head -1              # 200 (route de l'application)
+curl -sI $P/sw.js | grep -i cache-control           # no-cache
+A=$(curl -s $P/ | grep -o '/assets/[^"]*\.js' | head -1)
+curl -sI $P$A | grep -i cache-control               # max-age=31536000, immutable
+```
+
+La connexion ne fonctionne pas sur `pages.dev` : l'API n'accepte que
+`tcheyna.com`. C'est voulu, **ne pas ajouter `pages.dev` à `CORS_ORIGINS`**.
+
+### c) Bascule
+
+1. Pages → `tcheyna` → **Custom domains** → Set up a custom domain →
+   `tcheyna.com` → Continue. Cloudflare signale le CNAME `@` existant (vers
+   `tcheyna.onrender.com`) et propose de le remplacer par `tcheyna.pages.dev`
+   → **Activate domain**. S'il refuse à cause de cet enregistrement : DNS →
+   Records → modifier le CNAME `@`, cible `tcheyna.pages.dev`, nuage orange,
+   puis revenir à Activate domain (coupure de quelques minutes).
+2. Attendre le statut **Active** (certificat émis, quelques minutes).
+3. Vérifier :
+   - `curl -sI https://tcheyna.com | grep -ci rndr-id` → `0` (l'en-tête
+     `rndr-id` n'est posé que par Render) ;
+   - les commandes du b) avec `P=https://tcheyna.com` ;
+   - dans le navigateur : recharger `/tenant/dashboard`, se connecter, faire
+     une recherche ; console sans erreur « Content Security Policy » ;
+   - une inscription : le widget Turnstile fonctionne (même nom d'hôte,
+     rien à changer au §17) ;
+   - PWA installée : l'ouvrir, couper le réseau, recharger → les pages
+     déjà vues s'affichent, sinon la page « hors ligne » ;
+   - `curl -sI https://www.tcheyna.com | head -1` → `301` (la Redirect Rule
+     du §16 d) 4 répond avant toute origine).
+
+### d) Retour arrière (possible tant que le e) n'est pas fait)
+
+Pages → Custom domains → `tcheyna.com` → Remove, puis DNS → CNAME `@` →
+cible `tcheyna.onrender.com`, nuage orange. Render a gardé le domaine et son
+certificat : le site d'avant revient en quelques minutes.
+
+Pour un mauvais déploiement seulement (Pages fonctionne) : Pages →
+Deployments → le déploiement précédent → **Rollback**.
+
+### e) Supprimer le site Render (après 7 jours sans retour arrière)
+
+Prérequis : §16 f) fait. **L'ordre compte** : une fois le service supprimé,
+le nom `tcheyna.onrender.com` peut être repris par un autre compte Render ;
+un enregistrement DNS qui y pointe encore lui livrerait le sous-domaine.
+
+1. DNS → Records → CNAME `www` → cible `tcheyna.pages.dev`, nuage orange.
+   Vérifier `curl -sI https://www.tcheyna.com | head -1` → `301`.
+2. DNS → Records → rechercher `onrender` : seul `api` → `tcheyna-api.onrender.com`
+   doit rester.
+3. Render → `tcheyna` → Settings → Custom Domains : retirer `tcheyna.com` et
+   `www.tcheyna.com`.
+4. Render → `tcheyna` → Settings → **Delete Web Service**.
+5. Lot de suivi : retirer le bloc du site statique de `render.yaml` et faire
+   de `frontend/public/_headers` la seule source lue par
+   `scripts/verifier-csp.mjs` (il y lit aujourd'hui la CSP et `VITE_API_URL`).

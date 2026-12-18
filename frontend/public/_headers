@@ -1,0 +1,33 @@
+# En-têtes du site sur Cloudflare Pages (lot D, RUNBOOK §18).
+#
+# Copie exacte de la section `headers:` du site statique de render.yaml :
+# `node scripts/verifier-csp.mjs` (CI et build Pages) échoue au moindre
+# écart. Les explications de chaque règle sont dans render.yaml.
+#
+# Pas de _redirects : Pages sert index.html pour toute route inconnue tant
+# que le build n'a pas de 404.html à sa racine (application monopage).
+# Une règle « /* /index.html 200 » y serait refusée comme boucle.
+#
+# Pages joint par une virgule un même en-tête venu de deux règles : aucun
+# Cache-Control ne doit donc couvrir deux fois le même chemin.
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com 'unsafe-hashes' 'sha256-9gOBGqEQINNDuds+tkXbNzih6klbz+KeCyxEj4KRLeM='; style-src 'self' https://fonts.googleapis.com 'sha256-4fLmxw9BupI3iooEXtTtNH0Cs3dvHVHAPY1IjcoaLJc='; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: https://*.supabase.co https://api.tcheyna.com https://tcheyna-api.onrender.com; connect-src 'self' https://api.tcheyna.com https://tcheyna-api.onrender.com https://*.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), browsing-topics=()
+
+# Adresse technique du projet (*.pages.dev) : hors des moteurs de recherche,
+# le site public est https://tcheyna.com. Les déploiements de prévisualisation
+# reçoivent déjà ce noindex de Pages.
+https://:projet.pages.dev/*
+  X-Robots-Tag: noindex
