@@ -826,3 +826,386 @@ proxy orange). Avant, laisser `ORIGINE_VERROU = off` : rien ne change.
 Render → `ORIGINE_VERROU` = `off` → Save : tout est servi comme avant le
 lot B, l'IP client revient à `X-Forwarded-For` (`TRUSTED_PROXY_HOPS`).
 
+## 16. Bascule vers Cloudflare (domaine tcheyna.com)
+
+**Cible.** Le site sur `https://tcheyna.com` (`www` redirigé), l'API sur
+`https://api.tcheyna.com`, tous deux derrière Cloudflare (proxy orange,
+offre gratuite) : certificat, pare-feu, protection DDoS, puis verrou
+d'origine (§15). Les services Render ne changent pas ; seules les adresses
+changent. Chaque étape laisse tout fonctionner : l'ancienne adresse
+`onrender.com` reste servie jusqu'au f).
+
+**Durée.** 1 h de manipulations, plus l'attente DNS (de quelques minutes à
+24 h après le changement de serveurs de noms).
+
+### a) Domaine et DNS chez Cloudflare
+
+Recommandé : **acheter `tcheyna.com` chez Cloudflare Registrar** (dash →
+Domain Registration → Register Domains). Prix coûtant, sans marge ni
+« promo » qui double au renouvellement, protection WHOIS gratuite, DNS déjà
+sur Cloudflare : rien à transférer. Activer le renouvellement automatique.
+- Si la carte est refusée : acheter chez un registraire qui accepte ton moyen
+  de paiement (Namecheap, Porkbun…), puis Cloudflare → Add a site →
+  `tcheyna.com` → offre **Free**, et remplacer chez le registraire les
+  serveurs de noms par les deux que Cloudflare affiche. Attendre l'e-mail
+  « tcheyna.com is now active on Cloudflare ».
+- Activer la **double authentification** sur le compte Cloudflare (My
+  Profile → Authentication) : qui tient ce compte tient le domaine.
+- DNS → Settings → **DNSSEC** → Enable (avec Cloudflare Registrar, rien
+  d'autre à faire ; ailleurs, recopier l'enregistrement DS chez le
+  registraire).
+- DNS → Records : supprimer tout enregistrement `A` ou `AAAA` déjà présent
+  sur `@` ou `www` (parking du registraire) : Render refuse de valider un
+  domaine qui pointe aussi ailleurs.
+
+### b) Domaines personnalisés dans Render
+
+1. Render → `tcheyna` (site) → Settings → Custom Domains → Add →
+   `tcheyna.com`. Si Render ajoute aussi `www.tcheyna.com`, le garder : il
+   faut un certificat pour `www` tant que le nuage est gris. La redirection
+   `www` → racine se fait ensuite chez Cloudflare (d) 4), avant Render : une
+   seule redirection pour le visiteur.
+2. Render → `tcheyna-api` → Settings → Custom Domains → Add →
+   `api.tcheyna.com`.
+3. Render affiche pour chacun la cible DNS attendue (en principe
+   `tcheyna.onrender.com` et `tcheyna-api.onrender.com`).
+
+### c) Enregistrements DNS (d'abord en gris, sans proxy)
+
+Cloudflare → `tcheyna.com` → DNS → Records → Add record, avec **Proxy
+status : DNS only (nuage gris)** pour l'instant, afin que Render vérifie le
+domaine et émette ses certificats :
+
+| Type | Nom | Cible |
+|---|---|---|
+| CNAME | `@` | `tcheyna.onrender.com` |
+| CNAME | `www` | `tcheyna.onrender.com` |
+| CNAME | `api` | `tcheyna-api.onrender.com` |
+
+(CNAME sur `@` : Cloudflare l'aplatit, c'est permis.) Utiliser les cibles
+exactes données par Render au b) 3 si elles diffèrent.
+
+Sans courrier sur ce domaine, interdire qu'on envoie des e-mails en son nom :
+
+| Type | Nom | Contenu |
+|---|---|---|
+| TXT | `@` | `v=spf1 -all` |
+| TXT | `_dmarc` | `v=DMARC1; p=reject;` |
+
+Attendre dans Render « Verified » et « Certificate Issued » pour les trois
+noms. Vérifier : `curl -I https://api.tcheyna.com/health` → `200`.
+
+### d) Passer par Cloudflare
+
+1. Cloudflare → SSL/TLS → Overview : **Full (strict)**. Jamais « Flexible »
+   (le trajet Cloudflare → Render passerait en clair, et boucle de
+   redirections).
+2. SSL/TLS → Edge Certificates : **Always Use HTTPS** activé, **Minimum TLS
+   Version** 1.2.
+3. DNS → Records : passer les trois CNAME en **Proxied (nuage orange)**.
+4. Rules → Redirect Rules → Create rule → modèle « Redirect from WWW to
+   root » (`www.tcheyna.com/*` → `https://tcheyna.com/${1}`, 301, garder la
+   chaîne de requête).
+5. Security → Bots : **Bot Fight Mode désactivé**. Sur l'offre gratuite il
+   s'applique à tout le domaine et ne s'exclut pas par chemin : il
+   bloquerait le rappel de CinetPay, cron-job.org et l'application Android.
+6. Vérifier :
+   - `curl -I https://api.tcheyna.com/health` → `200`, en-tête
+     `server: cloudflare` ;
+   - `curl -I https://www.tcheyna.com` → `301` vers `https://tcheyna.com/` ;
+   - `https://tcheyna.com` s'ouvre et se connecte à l'API ;
+   - `curl -vI https://api.tcheyna.com/health 2>&1 | grep -i "error\|526\|525"`
+     → rien (526/525 = Cloudflare refuse le certificat de Render : revenir
+     au gris, attendre « Certificate Issued », recommencer) ;
+   - diagnostic admin par `https://api.tcheyna.com` : `remote_addr` = l'IP
+     d'un serveur Cloudflare tant que le verrou n'est pas réglé (normal) —
+     c'est le §15 qui rétablit l'IP réelle. **Faire le §15 a) et b) dans la
+     foulée** : entre-temps, toutes les connexions par le domaine partagent
+     quelques IP Cloudflare pour les limites de débit.
+
+### e) Faire pointer chaque appelant vers le domaine
+
+Dans cet ordre, en vérifiant après chacun :
+1. **API** (Render → `tcheyna-api` → Environment) : `CORS_ORIGINS` =
+   `https://tcheyna.com,https://tcheyna.onrender.com,https://localhost` →
+   Save. Vérifier que `https://tcheyna.onrender.com` fonctionne encore.
+2. **Site** (Render → `tcheyna` → Environment) : `VITE_API_URL` =
+   `https://api.tcheyna.com/api`. Puis Settings → Headers → règle
+   `Content-Security-Policy` (§12, règle 4) : dans la valeur, remplacer
+   exactement ces deux directives (les autres ne changent pas) :
+
+   ```
+   img-src 'self' blob: https://*.supabase.co https://api.tcheyna.com https://tcheyna-api.onrender.com;
+   connect-src 'self' https://api.tcheyna.com https://tcheyna-api.onrender.com https://*.supabase.co;
+   ```
+
+   Save, puis Manual Deploy → Clear build cache & deploy (la variable est
+   lue au build). Vérifier une connexion et une recherche sur
+   `https://tcheyna.com`, et dans la console du navigateur : aucune erreur
+   « Content Security Policy ».
+
+   **Effet pour les utilisateurs** : `tcheyna.com` est une nouvelle
+   origine pour le navigateur. La session (`localStorage`), les pages
+   gardées hors ligne et la file d'envoi hors ligne de l'ancienne adresse
+   n'y sont pas : chacun **se reconnecte une fois**, et ce qui attendait
+   dans la file de `tcheyna.onrender.com` part seulement si on rouvre cette
+   ancienne adresse (elle fonctionne jusqu'au f). Annoncer le changement
+   d'adresse aux utilisateurs avant cette étape.
+3. **CinetPay** : `CINETPAY_NOTIFY_URL` =
+   `https://api.tcheyna.com/api/payments/callback`, `CINETPAY_RETURN_URL` =
+   `https://tcheyna.com/paiements` (Render → `tcheyna-api`). Vérifier par un
+   paiement de test que le statut passe à « payé ».
+4. **cron-job.org** : URL de la tâche →
+   `https://api.tcheyna.com/api/interne/taches-nocturnes` ; « Test run » →
+   200.
+5. **UptimeRobot** : URL du moniteur → `https://api.tcheyna.com/health`.
+6. **Android** : GitHub → dépôt → Settings → Secrets and variables →
+   Actions → Variables → New : `VITE_API_URL` =
+   `https://api.tcheyna.com/api`. Puis publier un nouvel APK (tag `apk-v…`).
+   Les APK déjà installés continuent d'appeler `onrender.com` : c'est
+   pourquoi le verrou reste en `observer` tant qu'ils ne sont pas remplacés
+   (§15 b) 4).
+
+### f) Fermer les anciennes adresses
+
+Conditions, toutes vérifiées par le domaine :
+- diagnostic admin : `via_cloudflare: true` et `remote_addr` = ton IP ;
+- un paiement de test confirmé (le rappel CinetPay arrive par
+  `api.tcheyna.com` : sinon il serait refusé en 403, sans alerte, et les
+  paiements resteraient « en attente ») ;
+- cron-job.org : dernière exécution à 200 par le domaine ;
+- les journaux `Accès hors Cloudflare` (§15) ne montrent plus d'accès
+  directs utiles.
+
+Alors :
+- `ORIGINE_VERROU = bloquer` (§15 c) ;
+- `CORS_ORIGINS` sans `https://tcheyna.onrender.com` ;
+- CSP du site sans `https://tcheyna-api.onrender.com`.
+Le site `tcheyna.onrender.com` reste joignable (Render ne permet pas de le
+couper sur l'offre gratuite) mais n'a plus le droit d'appeler l'API.
+
+### g) Retour arrière
+
+À tout moment : DNS → passer les CNAME en **DNS only** (gris) — le trafic va
+directement à Render, avec ses certificats — et `ORIGINE_VERROU = off`.
+Les adresses `onrender.com` n'ont jamais cessé de fonctionner. Si l'on
+revient à `onrender.com` comme adresse principale après le f), remettre
+aussi `https://tcheyna.onrender.com` dans `CORS_ORIGINS` et
+`https://tcheyna-api.onrender.com` dans la CSP, puis `VITE_API_URL` du site
+et la variable de dépôt Android.
+
+## 17. Turnstile, preuve « humain » (lot C)
+
+**Pourquoi.** Les limites de débit comptent par IP et par identifiant : un
+robot qui change d'IP (réseau de proxys) les contourne, et chaque OTP envoyé
+est un SMS payé. Turnstile (Cloudflare, gratuit, sans image à déchiffrer) fait
+prouver au navigateur qu'un humain est là. L'API le vérifie sur l'inscription,
+l'envoi d'OTP, le mot de passe oublié, et la connexion **seulement après 3
+échecs** pour le même identifiant (ou 10 depuis la même IP) en 15 minutes : une
+connexion normale n'affiche jamais le widget.
+
+**Modes** (`TURNSTILE_MODE`) : `off` (rien n'est vérifié), `observer` (jeton
+absent ou refusé : servi et journalisé), `bloquer` (400 ou 403 avec
+`action_requise: verifier_robot`). Si Cloudflare ne répond pas, la requête est
+servie et l'incident journalisé : une panne chez Cloudflare ne ferme pas
+l'inscription.
+
+**Risques acceptés.**
+- `localhost` est un hôte autorisé du widget, pour l'application Android.
+  Quelqu'un peut donc obtenir des jetons valides depuis une page sur sa propre
+  machine avec la clé de site (publique) : un robot sérieux qui fait résoudre
+  le widget reste possible. Turnstile arrête les robots simples ; les limites
+  de débit et les quotas de SMS restent la défense de fond.
+- Après 3 échecs sur un identifiant, le widget est exigé pour lui pendant
+  15 minutes, même depuis une autre IP. Un tiers peut donc l'imposer sur un
+  compte en échouant 3 fois : le titulaire résout un widget de plus, rien de
+  pire. Une connexion réussie remet le compteur de l'identifiant à zéro.
+
+**Coût de `bloquer` pour les anciens APK.** Un APK sans widget n'envoie pas
+de jeton : en `bloquer`, il ne peut plus s'inscrire, recevoir un OTP ni
+demander un nouveau mot de passe (400), et ne se connecte qu'en dessous du
+seuil d'échecs. D'où l'étape `observer` (c) et son critère de bascule.
+
+**Quand.** Le code de l'API (lot C, partie API) ne change rien tant que
+`TURNSTILE_SECRET` est vide. Le client (lot C, partie web) affiche le widget
+dès que `VITE_TURNSTILE_SITE_KEY` est renseignée.
+
+### a) Widget
+
+1. Cloudflare → **Turnstile** → **Add widget** :
+   - nom : `Tcheyna` ;
+   - hostnames : `tcheyna.com`, `tcheyna.onrender.com`, `localhost`
+     (`localhost` = l'application Android, qui sert ses écrans depuis
+     `https://localhost`) ;
+   - mode : **Managed** ; pre-clearance : non.
+2. Noter la **Site Key** (publique) et la **Secret Key** (secrète).
+
+### b) Clients d'abord
+
+1. CSP du site (à faire **avant** la clé, sinon le navigateur bloque le
+   script) : Render → `tcheyna` (site statique) → Settings → **Headers** →
+   ligne `/*` `Content-Security-Policy` → remplacer la valeur par celle de
+   `render.yaml` (une seule ligne, directives séparées par `; `). Elle ajoute
+   `https://challenges.cloudflare.com` à `script-src` et un `frame-src`.
+   Vérifier : `curl -sI https://tcheyna.com | grep -i content-security`
+   contient `challenges.cloudflare.com` deux fois.
+2. Site : même service → Environment → `VITE_TURNSTILE_SITE_KEY` = la Site
+   Key → Save (reconstruit le site).
+3. Android : GitHub → Settings → Secrets and variables → Actions →
+   **Variables** → `VITE_TURNSTILE_SITE_KEY` = la Site Key, puis nouvel APK
+   (workflow « APK Android »). La WebView n'applique pas la CSP de Render.
+4. Vérifier : le widget est invisible tant que Cloudflare ne doute pas
+   (mode `interaction-only`) : une case n'apparaît que pour un visiteur
+   suspect. DevTools → Network : une inscription envoie l'en-tête
+   `X-Turnstile-Jeton` ; une connexion normale ne charge pas
+   `challenges.cloudflare.com` (le widget n'y sert qu'après un refus de
+   l'API, au-delà du seuil d'échecs).
+
+### c) API : observer, puis bloquer
+
+1. Render → `tcheyna-api` → Environment : `TURNSTILE_SECRET` = la Secret Key,
+   `TURNSTILE_MODE` = `observer` → Save.
+2. `GET /api/admin/diagnostic` : `reseau.turnstile_mode` = `observer`,
+   `turnstile_secret_configure` = `true`.
+3. Laisser tourner **au moins une semaine après la diffusion du nouvel APK**.
+   Render → Logs, chercher `tcheyna.turnstile` :
+   - `Requête sans jeton Turnstile` : anciens APK ou robots ;
+   - `Jeton Turnstile refusé` : robots, ou hostnames du a) 1 incomplets
+     (`hôte non autorisé` dans le message).
+4. Critère de bascule : sur les 3 derniers jours, les lignes `Requête sans
+   jeton Turnstile` représentent moins de 5 % des inscriptions et envois d'OTP
+   (comparer au nombre de lignes `POST /api/auth/register` et `send-otp` des
+   journaux d'accès), et le nouvel APK est publié depuis au moins une semaine
+   (prévenir les utilisateurs de mettre à jour). Alors `TURNSTILE_MODE` =
+   `bloquer` → Save. Vérifier :
+   `curl -i -X POST https://api.tcheyna.com/api/auth/mot-de-passe-oublie
+   -H 'Content-Type: application/json' -d '{"phone":"622000000"}'` → `400`
+   avec `"action_requise": "verifier_robot"` ; une inscription depuis le site
+   fonctionne.
+
+### d) Rotation de la clé secrète
+
+Cloudflare → Turnstile → le widget → **Settings** → **Rotate Secret Key**
+(l'ancienne et la nouvelle restent valables pendant 2 heures) → copier la
+nouvelle dans `TURNSTILE_SECRET` → Save, avant la fin de ces 2 heures.
+
+### e) Retour arrière
+
+`TURNSTILE_MODE` = `off` → Save : plus aucune vérification, le widget du site
+reste affiché mais son jeton est ignoré.
+
+## 18. Site sur Cloudflare Pages (lot D)
+
+**Cible.** `https://tcheyna.com` servi par Cloudflare Pages au lieu du site
+statique Render : les fichiers partent du réseau Cloudflare sans détour par
+Render, et les en-têtes de sécurité y sont posés par `frontend/public/_headers`
+(copie exacte de ceux de `render.yaml`, vérifiée par
+`scripts/verifier-csp.mjs`). L'API ne change pas.
+
+**Effet pour les utilisateurs : aucun.** L'adresse reste `tcheyna.com`, donc
+la même origine pour le navigateur : session, pages gardées hors ligne et
+file d'envoi hors ligne sont conservées, le service worker se met à jour au
+chargement suivant (`sw.js` en `no-cache`). Pas de reconnexion.
+
+**Prérequis.** §16 terminé (domaine sur Cloudflare) et lot C web mergé
+(CSP avec Turnstile). **Coût** : offre gratuite de Pages (500 builds par
+mois, bande passante illimitée).
+
+### a) Créer le projet Pages
+
+Cloudflare → Workers & Pages → Create → **Pages** → Connect to Git → GitHub :
+n'autoriser que le dépôt `Tcheyna`, puis Begin setup :
+
+| Réglage | Valeur |
+|---|---|
+| Project name | `tcheyna` (s'il est pris, noter le nom choisi : l'adresse devient `<nom>.pages.dev` partout ci-dessous) |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | `npm run build && node ../scripts/verifier-csp.mjs dist` |
+| Build output directory | `dist` |
+| Root directory (advanced) | `frontend` |
+
+Variables d'environnement (Production) :
+
+| Nom | Valeur |
+|---|---|
+| `NODE_VERSION` | `20.18.0` |
+| `VITE_API_URL` | `https://api.tcheyna.com/api` |
+| `VITE_TURNSTILE_SITE_KEY` | la même Site Key que dans Render (§17 b) |
+
+Save and Deploy. Pages installe lui-même les dépendances
+(`package-lock.json`) avant la commande de build. La vérification des
+en-têtes fait échouer le déploiement si `_headers` et `render.yaml`
+divergent : le site en ligne n'est alors pas remplacé.
+
+Puis, dans le projet → Settings → Builds :
+- **Branch control** → Preview branches : **None**. Une prévisualisation ne
+  pourrait de toute façon pas appeler l'API (CORS limité à `tcheyna.com`) et
+  chaque build compte dans les 500 du mois.
+- **Build watch paths** → Include : `frontend/*`, `scripts/*`, `render.yaml`.
+
+### b) Vérifier sur `tcheyna.pages.dev`, avant la bascule
+
+```bash
+P=https://tcheyna.pages.dev
+ENTETES='^(content-security-policy|x-content-type-options|referrer-policy|permissions-policy):'
+# Mêmes en-têtes de sécurité que le site actuel : aucune ligne affichée.
+diff <(curl -sI https://tcheyna.com | tr -d '\r' | grep -iE "$ENTETES" | sort) \
+     <(curl -sI $P | tr -d '\r' | grep -iE "$ENTETES" | sort)
+curl -sI $P | grep -i x-robots-tag                  # noindex
+curl -sI $P/tenant/dashboard | head -1              # 200 (route de l'application)
+curl -sI $P/sw.js | grep -i cache-control           # no-cache
+A=$(curl -s $P/ | grep -o '/assets/[^"]*\.js' | head -1)
+curl -sI $P$A | grep -i cache-control               # max-age=31536000, immutable
+```
+
+La connexion ne fonctionne pas sur `pages.dev` : l'API n'accepte que
+`tcheyna.com`. C'est voulu, **ne pas ajouter `pages.dev` à `CORS_ORIGINS`**.
+
+### c) Bascule
+
+1. Pages → `tcheyna` → **Custom domains** → Set up a custom domain →
+   `tcheyna.com` → Continue. Cloudflare signale le CNAME `@` existant (vers
+   `tcheyna.onrender.com`) et propose de le remplacer par `tcheyna.pages.dev`
+   → **Activate domain**. S'il refuse à cause de cet enregistrement : DNS →
+   Records → modifier le CNAME `@`, cible `tcheyna.pages.dev`, nuage orange,
+   puis revenir à Activate domain (coupure de quelques minutes).
+2. Attendre le statut **Active** (certificat émis, quelques minutes).
+3. Vérifier :
+   - `curl -sI https://tcheyna.com | grep -ci rndr-id` → `0` (l'en-tête
+     `rndr-id` n'est posé que par Render) ;
+   - les commandes du b) avec `P=https://tcheyna.com` ;
+   - dans le navigateur : recharger `/tenant/dashboard`, se connecter, faire
+     une recherche ; console sans erreur « Content Security Policy » ;
+   - une inscription : le widget Turnstile fonctionne (même nom d'hôte,
+     rien à changer au §17) ;
+   - PWA installée : l'ouvrir, couper le réseau, recharger → les pages
+     déjà vues s'affichent, sinon la page « hors ligne » ;
+   - `curl -sI https://www.tcheyna.com | head -1` → `301` (la Redirect Rule
+     du §16 d) 4 répond avant toute origine).
+
+### d) Retour arrière (possible tant que le e) n'est pas fait)
+
+Pages → Custom domains → `tcheyna.com` → Remove, puis DNS → CNAME `@` →
+cible `tcheyna.onrender.com`, nuage orange. Render a gardé le domaine et son
+certificat : le site d'avant revient en quelques minutes.
+
+Pour un mauvais déploiement seulement (Pages fonctionne) : Pages →
+Deployments → le déploiement précédent → **Rollback**.
+
+### e) Supprimer le site Render (après 7 jours sans retour arrière)
+
+Prérequis : §16 f) fait. **L'ordre compte** : une fois le service supprimé,
+le nom `tcheyna.onrender.com` peut être repris par un autre compte Render ;
+un enregistrement DNS qui y pointe encore lui livrerait le sous-domaine.
+
+1. DNS → Records → CNAME `www` → cible `tcheyna.pages.dev`, nuage orange.
+   Vérifier `curl -sI https://www.tcheyna.com | head -1` → `301`.
+2. DNS → Records → rechercher `onrender` : seul `api` → `tcheyna-api.onrender.com`
+   doit rester.
+3. Render → `tcheyna` → Settings → Custom Domains : retirer `tcheyna.com` et
+   `www.tcheyna.com`.
+4. Render → `tcheyna` → Settings → **Delete Web Service**.
+5. Lot de suivi : retirer le bloc du site statique de `render.yaml` et faire
+   de `frontend/public/_headers` la seule source lue par
+   `scripts/verifier-csp.mjs` (il y lit aujourd'hui la CSP et `VITE_API_URL`).

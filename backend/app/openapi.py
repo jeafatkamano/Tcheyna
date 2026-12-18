@@ -60,6 +60,10 @@ REPONSES_ERREUR = {
     "Interdit": "Compte désactivé, rôle non admis ou ressource d'un autre utilisateur",
     "Introuvable": "Ressource introuvable",
     "CorpsInvalide": "Corps de requête invalide (champ par champ dans `details`)",
+    "RobotNonVerifie": "Requête refusée ; avec `action_requise: verifier_robot`, le "
+                       "jeton Turnstile manque (mode `bloquer`) : afficher le widget",
+    "RobotRefuse": "Jeton Turnstile refusé (`action_requise: verifier_robot`) : "
+                   "réafficher le widget et réessayer",
 }
 
 
@@ -111,6 +115,28 @@ def _operation(vue, endpoint: str, parametres: list, composants: dict, origine: 
     if getattr(vue, "jeton_acces_ou_refresh", False):
         operation["security"] = [{"jwt": []}, {"jwtRefresh": []}]
         operation["responses"]["401"] = _erreur("NonAuthentifie")
+
+    # Turnstile (lot C) : en-tête du jeton et réponses 400/403. Sur une route
+    # authentifiée, le 403 garde sa description générale (même corps `Erreur`).
+    action = getattr(vue, "turnstile", None)
+    if action is not None:
+        conditionnel = getattr(vue, "turnstile_conditionnel", False)
+        operation["parameters"] = [*operation.get("parameters", []), {
+            "name": "X-Turnstile-Jeton",
+            "in": "header",
+            "required": False,
+            "description": (
+                f"Jeton du widget Turnstile (action « {action} »). "
+                + ("Exigé seulement après plusieurs échecs récents (réponse 400 "
+                   "`verifier_robot`)." if conditionnel else
+                   "Exigé selon TURNSTILE_MODE : sans effet en `off`, journalisé en "
+                   "`observer`, obligatoire en `bloquer`.")
+            ),
+            "schema": {"type": "string"},
+        }]
+        operation["x-turnstile"] = action
+        operation["responses"]["400"] = _erreur("RobotNonVerifie")
+        operation["responses"].setdefault("403", _erreur("RobotRefuse"))
 
     schema = getattr(vue, "schema_corps", None)
     if schema is not None:

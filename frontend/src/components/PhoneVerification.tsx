@@ -69,6 +69,7 @@ export function PhoneVerification({ onVerifie }: Props) {
           <p className="text-xs text-gray-500">Niveau 1 — Basique</p>
         </div>
       </div>
+      {sms.zoneRobot}
 
       {etape === "numero" ? (
         <>

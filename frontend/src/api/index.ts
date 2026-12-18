@@ -12,6 +12,7 @@ import {
   BASE_URL,
   type OptionsEnvoi,
 } from "./client";
+import { EN_TETE as EN_TETE_TURNSTILE } from "../securite/turnstile";
 import type {
   AvisADonner,
   DocumentPiece,
@@ -60,20 +61,29 @@ export interface ReponseAuth {
   refresh_token: string;
 }
 
-export const authAPI = {
-  inscrire: (data: {
-    email: string;
-    password: string;
-    full_name: string;
-    role: Exclude<Role, "admin">;
-    phone?: string;
-    pays?: string;
-    ville?: string;
-    quartier?: string;
-  }) => api.post<ReponseAuth>("/auth/register", data),
+/** Jeton Turnstile (lot C) en en-tête : les schémas de corps restent intacts. */
+function avecJeton(jeton?: string) {
+  return jeton ? { headers: { [EN_TETE_TURNSTILE]: jeton } } : {};
+}
 
-  connecter: (email: string, password: string) =>
-    api.post<ReponseAuth>("/auth/login", { email, password }),
+export const authAPI = {
+  inscrire: (
+    data: {
+      email: string;
+      password: string;
+      full_name: string;
+      role: Exclude<Role, "admin">;
+      phone?: string;
+      pays?: string;
+      ville?: string;
+      quartier?: string;
+    },
+    jeton?: string,
+  ) => api.post<ReponseAuth>("/auth/register", data, avecJeton(jeton)),
+
+  /** `jeton` : exigé par le serveur seulement après plusieurs échecs (lot C). */
+  connecter: (email: string, password: string, jeton?: string) =>
+    api.post<ReponseAuth>("/auth/login", { email, password }, avecJeton(jeton)),
 
   /**
    * Révoque côté serveur toutes les sessions du compte (`token_version`,
@@ -111,8 +121,12 @@ export const authAPI = {
    * réponse est la même que le numéro corresponde à un compte ou non (message
    * neutre, à afficher tel quel) ; seul un numéro **vérifié** reçoit un code.
    */
-  demanderReinitialisation: (phone: string) =>
-    api.post<{ message: string; expire_dans: number }>("/auth/mot-de-passe-oublie", { phone }),
+  demanderReinitialisation: (phone: string, jeton?: string) =>
+    api.post<{ message: string; expire_dans: number }>(
+      "/auth/mot-de-passe-oublie",
+      { phone },
+      avecJeton(jeton),
+    ),
 
   /**
    * Étape 2 : code reçu + nouveau mot de passe. En cas de succès, le serveur
@@ -126,10 +140,11 @@ export const authAPI = {
       nouveau_mot_de_passe,
     }),
 
-  envoyerOTP: (phone?: string) =>
+  envoyerOTP: (phone?: string, jeton?: string) =>
     api.post<{ message: string; phone: string; expire_dans: number; debug_code?: string }>(
       "/auth/send-otp",
       phone ? { phone } : {},
+      avecJeton(jeton),
     ),
 
   verifierOTP: (code: string) =>
@@ -360,10 +375,23 @@ export const matchesAPI = {
   planifierVisite: (id: string, visite_date: string) =>
     api.put<{ message: string; match: Match }>(`/matches/${id}/visite`, { visite_date }),
 
+  /**
+   * Lot 2.5 suite (D8) : déclare la location conclue, ou confirme la
+   * déclaration de l'autre partie. `conclusion` dit lequel des deux a eu lieu
+   * (`declaree` : en attente de l'autre partie ; `confirmee` : location conclue).
+   */
   conclure: (id: string) =>
-    api.put<{ message: string; match: Match; commission: number; devise: string }>(
-      `/matches/${id}/conclure`,
-    ),
+    api.put<{
+      message: string;
+      conclusion: "declaree" | "confirmee";
+      match: Match;
+      commission: number;
+      devise: string;
+    }>(`/matches/${id}/conclure`),
+
+  /** Conteste la conclusion déclarée par l'autre partie : la candidature reste acceptée. */
+  contester: (id: string) =>
+    api.put<{ message: string; match: Match }>(`/matches/${id}/contester`),
 
   retirer: (id: string) => api.delete<{ message: string }>(`/matches/${id}`),
 };

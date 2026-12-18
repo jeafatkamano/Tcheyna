@@ -36,8 +36,9 @@ interface AuthContextValue {
   erreurSession: string | null;
   reessayerSession: () => void;
   estConnecte: boolean;
-  connecter: (email: string, motDePasse: string) => Promise<User>;
-  inscrire: (data: DonneesInscription) => Promise<User>;
+  /** `jeton` : jeton Turnstile, exigé par le serveur dans certains cas (lot C). */
+  connecter: (email: string, motDePasse: string, jeton?: string) => Promise<User>;
+  inscrire: (data: DonneesInscription, jeton?: string) => Promise<User>;
   deconnecter: () => void;
   rafraichir: () => Promise<User | null>;
   /** Route d'accueil correspondant au rôle. */
@@ -178,14 +179,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const connecter = useCallback(
-    async (email: string, motDePasse: string) =>
-      appliquerSession(await authAPI.connecter(email, motDePasse)),
+    async (email: string, motDePasse: string, jeton?: string) =>
+      appliquerSession(await authAPI.connecter(email, motDePasse, jeton)),
     [appliquerSession],
   );
 
   const inscrire = useCallback(
-    async (data: DonneesInscription) =>
-      appliquerSession(await authAPI.inscrire(data)),
+    async (data: DonneesInscription, jeton?: string) =>
+      appliquerSession(await authAPI.inscrire(data, jeton)),
     [appliquerSession],
   );
 

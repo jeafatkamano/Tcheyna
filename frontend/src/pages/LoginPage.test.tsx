@@ -9,10 +9,14 @@ import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "../api/client";
+import type { OptionsWidget } from "../securite/turnstile";
+
 const natif = vi.hoisted(() => ({ actif: false }));
+const connecter = vi.hoisted(() => vi.fn());
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => natif.actif } }));
 vi.mock("../context/AuthContext", () => ({
-  useAuth: () => ({ connecter: vi.fn(), accueilDuRole: () => "/tenant/dashboard" }),
+  useAuth: () => ({ connecter, accueilDuRole: () => "/tenant/dashboard" }),
 }));
 
 const { LoginPage } = await import("./LoginPage");
@@ -26,7 +30,10 @@ afterEach(() => {
   act(() => racine?.unmount());
   racine = null;
   natif.actif = false;
+  connecter.mockReset();
   document.body.innerHTML = "";
+  delete window.turnstile;
+  vi.unstubAllEnvs();
 });
 
 function ouvrir(entrees: string[]) {
@@ -83,5 +90,53 @@ describe("LoginPage", () => {
     const router = ouvrir(["/login"]);
     await act(async () => retour()!.click());
     expect(router.state.location.pathname).toBe("/");
+  });
+});
+
+describe("LoginPage, anti-robot (lot C)", () => {
+  function saisir(id: string, valeur: string) {
+    const el = conteneur.querySelector<HTMLInputElement>(`#${id}`)!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(el, valeur);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  async function soumettre() {
+    await act(async () => {
+      conteneur.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  }
+
+  it("connexion normale : aucun widget ; après un 400 verifier_robot, nouvel essai avec jeton", async () => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "1x00000000000000000000AA");
+    let options: OptionsWidget | null = null;
+    window.turnstile = {
+      render: vi.fn((_c: HTMLElement, o: OptionsWidget) => {
+        options = o;
+        return "w";
+      }),
+      execute: vi.fn(() => options!.callback("jeton-login")),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+    connecter
+      .mockRejectedValueOnce(
+        new ApiError("Vérification anti-robot requise.", 400, { action_requise: "verifier_robot" }),
+      )
+      .mockResolvedValueOnce({ role: "tenant" });
+
+    const router = ouvrir(["/login"]);
+    saisir("identifiant", "aminata@exemple.com");
+    saisir("mdp", "un-bon-secret");
+    await soumettre();
+
+    expect(connecter.mock.calls).toEqual([
+      ["aminata@exemple.com", "un-bon-secret", undefined],
+      ["aminata@exemple.com", "un-bon-secret", "jeton-login"],
+    ]);
+    expect(options).toMatchObject({ action: "login" });
+    expect(router.state.location.pathname).toBe("/tenant/dashboard");
   });
 });

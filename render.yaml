@@ -72,6 +72,20 @@ services:
       - key: ORIGINE_VERROU
         value: "off"
 
+      # Turnstile, preuve « humain » (lot C, RUNBOOK §17) : clé secrète du
+      # widget Cloudflare, à saisir dans le tableau de bord (jamais une clé de
+      # test 1x/2x/3x…AA : l'API refuse de démarrer). Sans elle, aucune
+      # vérification.
+      - key: TURNSTILE_SECRET
+        sync: false
+      # off (défaut) | observer (jeton absent ou refusé : servi et journalisé)
+      # | bloquer (400/403 `verifier_robot`). `bloquer` seulement après §17 c).
+      - key: TURNSTILE_MODE
+        value: "off"
+      # Hôtes où le widget s'affiche ; localhost = l'application Android.
+      - key: TURNSTILE_HOTES
+        value: "tcheyna.com,tcheyna.onrender.com,localhost"
+
       # Chaîne de connexion PostgreSQL (Supabase) — à renseigner dans le
       # tableau de bord. Sans elle, l'API refuse de démarrer : le repli SQLite
       # perdrait les données à chaque redémarrage.
@@ -82,8 +96,12 @@ services:
       # https://localhost : origine de l'application Android (WebView
       # Capacitor). Sans risque ici : l'authentification passe par l'en-tête
       # Authorization, jamais par un cookie (voir frontend/ANDROID.md).
+      # Bascule Cloudflare (RUNBOOK §16) : le domaine et l'ancienne adresse
+      # Render restent tous deux autorisés pendant la transition (anciens
+      # onglets, cache du service worker). Retirer tcheyna.onrender.com
+      # quand le site ne sert plus que tcheyna.com (§16 f).
       - key: CORS_ORIGINS
-        value: https://tcheyna.onrender.com,https://localhost
+        value: https://tcheyna.com,https://tcheyna.onrender.com,https://localhost
 
       # Stockage des fichiers (Supabase Storage). Sans SUPABASE_SERVICE_KEY,
       # l'API refuse les téléversements en production plutôt que de les
@@ -148,10 +166,12 @@ services:
         sync: false
       - key: CINETPAY_SITE_ID
         sync: false
+      # Par le domaine (§16) : le rappel CinetPay passe par Cloudflare et
+      # porte donc le jeton d'origine (lot B, §15).
       - key: CINETPAY_NOTIFY_URL
-        value: https://tcheyna-api.onrender.com/api/payments/callback
+        value: https://api.tcheyna.com/api/payments/callback
       - key: CINETPAY_RETURN_URL
-        value: https://tcheyna.onrender.com/paiements
+        value: https://tcheyna.com/paiements
 
   # ─── Tâches nocturnes (lot 1.25, D13 révisée) ───────────
   # Pas de service `type: cron` : Render exige une carte bancaire pour un
@@ -163,6 +183,10 @@ services:
   # de visite. Réglage : docs/RUNBOOK_PHASE1.md, « Tâches nocturnes ».
 
   # ─── Frontend React ──────────────────────────────────────
+  # Lot D : le site passe sur Cloudflare Pages (RUNBOOK §18). Ce service
+  # reste le temps du repli (une semaine), puis il est supprimé à la main et
+  # ce bloc retiré. D'ici là, ses en-têtes et frontend/public/_headers
+  # restent identiques : scripts/verifier-csp.mjs le vérifie.
   - type: web
     name: tcheyna
     runtime: static
@@ -179,8 +203,14 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20.18.0"
+      # API par le domaine Cloudflare (§16). À changer dans Render seulement
+      # quand https://api.tcheyna.com/health répond (§16 d).
       - key: VITE_API_URL
-        value: https://tcheyna-api.onrender.com/api
+        value: https://api.tcheyna.com/api
+      # Lot C : Site Key Turnstile (publique, mais propre au compte
+      # Cloudflare). Vide : le script n'est jamais chargé. RUNBOOK §17 b).
+      - key: VITE_TURNSTILE_SITE_KEY
+        sync: false
 
     # Application monopage : toute route inconnue doit servir index.html.
     # Sans cette règle, recharger /tenant/dashboard ou ouvrir un lien partagé
@@ -211,25 +241,31 @@ services:
       # public/hors-ligne.html, autorisée par empreinte (son bloc <style> et
       # son onclick="location.reload()"). Toute modification de cette page
       # change l'empreinte : `node scripts/verifier-csp.mjs`, lancé par la CI
-      # après le build, le signale avec la nouvelle valeur à recopier ici.
+      # après le build, le signale avec la nouvelle valeur à recopier ici et
+      # dans frontend/public/_headers (Cloudflare Pages, lot D).
       #   • fonts.googleapis.com / fonts.gstatic.com : police Plus Jakarta
       #     Sans (src/styles/fonts.css).
       #   • *.supabase.co : photos du stockage public (le dépôt est public,
       #     le nom du projet n'y figure pas) ; aussi dans connect-src, car le
       #     service worker les relit par fetch() pour le cache hors ligne.
-      #   • API : VITE_API_URL ci-dessus (même origine dans les deux).
+      #   • API : VITE_API_URL ci-dessus (même origine dans les deux) ;
+      #     l'ancienne adresse Render reste permise pendant la bascule
+      #     (§16), le temps que les anciennes versions du site disparaissent.
       #   • blob: : aperçus des photos avant téléversement.
+      #   • challenges.cloudflare.com : script et iframe du widget Turnstile
+      #     (lot C, src/securite/turnstile.ts).
       - path: /*
         name: Content-Security-Policy
         value: >-
           default-src 'self';
-          script-src 'self' 'unsafe-hashes' 'sha256-9gOBGqEQINNDuds+tkXbNzih6klbz+KeCyxEj4KRLeM=';
+          script-src 'self' https://challenges.cloudflare.com 'unsafe-hashes' 'sha256-9gOBGqEQINNDuds+tkXbNzih6klbz+KeCyxEj4KRLeM=';
           style-src 'self' https://fonts.googleapis.com 'sha256-4fLmxw9BupI3iooEXtTtNH0Cs3dvHVHAPY1IjcoaLJc=';
           font-src 'self' https://fonts.gstatic.com;
-          img-src 'self' blob: https://*.supabase.co https://tcheyna-api.onrender.com;
-          connect-src 'self' https://tcheyna-api.onrender.com https://*.supabase.co;
+          img-src 'self' blob: https://*.supabase.co https://api.tcheyna.com https://tcheyna-api.onrender.com;
+          connect-src 'self' https://api.tcheyna.com https://tcheyna-api.onrender.com https://*.supabase.co;
           manifest-src 'self';
           worker-src 'self';
+          frame-src https://challenges.cloudflare.com;
           frame-ancestors 'none';
           base-uri 'self';
           form-action 'self';

@@ -12,6 +12,7 @@ import {
   type TypePaiement,
 } from "../../api";
 import { BadgeProprietaireVerifie } from "../../components/BadgeVerification";
+import { ConclusionLocation } from "../../components/ConclusionLocation";
 import { Erreur, ListeVide, MessageErreur, SqueletteCartes } from "../../components/Etats";
 import { useAction, useApi } from "../../hooks/useApi";
 import { STATUTS_CANDIDATURE } from "../../lib/statutsCandidature";
@@ -229,6 +230,12 @@ export function TenantMatches() {
                       </button>
                     ) : null}
                   </div>
+
+                  <ConclusionLocation
+                    match={match}
+                    partie="locataire"
+                    onChange={() => void candidatures.recharger()}
+                  />
 
                   {(match.status === "accepted" || match.status === "completed") && (
                     <ReglementsEntree match={match} dejaRegle={dejaRegle} />
