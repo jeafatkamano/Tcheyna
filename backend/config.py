@@ -5,8 +5,10 @@ Toutes les valeurs sensibles proviennent de l'environnement (.env en local,
 variables Render en production). Les valeurs par défaut sont conçues pour un
 poste de développement, jamais pour la production.
 """
+import logging
 import os
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -52,13 +54,22 @@ class Config:
     # ─── Limitation de débit (flask-limiter) ────────────────
     # Stockage déclaré explicitement : sans valeur, flask-limiter retombe sur
     # la mémoire en émettant un avertissement (qui ferait échouer les tests,
-    # `filterwarnings = error`). Avec `memory://`, chaque worker gunicorn
-    # (render.yaml : 2) tient ses propres compteurs, remis à zéro à chaque
-    # redémarrage : le plafond réel de login et register va donc de 1× à 2×
-    # le quota affiché. Passer à Redis (`redis://…`) ne demande que cette
-    # variable et l'extra `flask-limiter[redis]`. Le quota d'envoi de SMS, qui
-    # coûte de l'argent, est compté en base et ne dépend pas de ce stockage.
+    # `filterwarnings = error`).
+    #   • Production (lot A) : Redis Upstash, `rediss://default:<jeton>@<hôte>
+    #     .upstash.io:6379` (TLS). Les 2 workers gunicorn partagent alors les
+    #     compteurs, qui survivent aux redémarrages de Render.
+    #   • `memory://` (défaut, dépannage) : chaque worker tient ses propres
+    #     compteurs, remis à zéro à chaque redémarrage ; le plafond réel de
+    #     login et register va de 1× à 2× le quota affiché.
+    # Le quota d'envoi de SMS, qui coûte de l'argent, est compté en base et ne
+    # dépend pas de ce stockage.
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+    # Redis injoignable (panne d'Upstash, réseau) : les mêmes limites sont
+    # comptées en mémoire, comme avec `memory://`, au lieu de répondre 500 à
+    # chaque requête limitée. flask-limiter revient à Redis dès qu'il répond.
+    RATELIMIT_IN_MEMORY_FALLBACK_ENABLED = True
+    # Clés rangées sous « tcheyna » dans la base Redis.
+    RATELIMIT_KEY_PREFIX = "tcheyna"
     # Retry-After et X-RateLimit-* sur les routes limitées.
     RATELIMIT_HEADERS_ENABLED = True
     # Fenêtre glissante : une fenêtre fixe laisserait passer 2× le quota à
@@ -73,6 +84,27 @@ class Config:
     # 1 = le répartiteur de Render ; à confirmer par la section « reseau »
     # de GET /api/admin/diagnostic.
     TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
+
+    # ─── Verrou d'origine Cloudflare (lot B, RUNBOOK §15) ───
+    # Jetons que la Transform Rule de Cloudflare pose dans X-Origine-Jeton
+    # (plusieurs, séparés par des virgules, pendant une rotation). Une requête
+    # qui en porte un est passée par Cloudflare : son CF-Connecting-IP devient
+    # l'IP client. ORIGINE_VERROU dit quoi faire des autres (accès directs à
+    # onrender.com) : off (servies), observer (servies et journalisées),
+    # bloquer (403, sauf /health).
+    ORIGINE_JETONS = os.getenv("ORIGINE_JETONS", "")
+    ORIGINE_VERROU = os.getenv("ORIGINE_VERROU", "off").strip().lower()
+
+    # ─── Turnstile, preuve « humain » (lot C, RUNBOOK §17) ───
+    # Secret du widget Cloudflare (vide : aucune vérification). Le mode dit
+    # quoi faire d'un jeton absent ou refusé : off, observer (servi et
+    # journalisé), bloquer (400/403 `verifier_robot`). Les hôtes sont ceux où
+    # le widget peut s'afficher ; localhost = l'APK (Capacitor sert ses
+    # écrans depuis https://localhost).
+    TURNSTILE_SECRET = os.getenv("TURNSTILE_SECRET", "").strip()
+    TURNSTILE_MODE = os.getenv("TURNSTILE_MODE", "off").strip().lower()
+    TURNSTILE_HOTES = os.getenv("TURNSTILE_HOTES",
+                                "tcheyna.com,tcheyna.onrender.com,localhost")
 
     # ─── Codes OTP ──────────────────────────────────────────
     # Clé du HMAC qui protège les codes OTP en base. Vide : dérivée de
@@ -157,12 +189,40 @@ LONGUEUR_MIN_SECRET = 32
 # Valeurs de repli de Config, ou d'exemple de .env.example. Le dépôt est
 # public : une clé connue de tous permet de signer soi-même un JWT
 # administrateur, ou de recalculer le HMAC des codes OTP.
+# Clés secrètes de test publiées par Cloudflare pour Turnstile.
+SECRETS_TEST_TURNSTILE = frozenset({
+    "1x0000000000000000000000000000000AA",
+    "2x0000000000000000000000000000000AA",
+    "3x0000000000000000000000000000000AA",
+})
+
 SECRETS_CONNUS = frozenset({
     "dev-secret-a-changer-en-production",
     "dev-jwt-secret-a-changer",
     "changez-moi-en-production",
     "changez-moi-aussi-en-production",
 })
+
+
+# Délais du client Redis des limites de débit (passés à redis.Redis.from_url).
+# Une limite est vérifiée à chaque connexion : un Redis lent doit coûter au
+# pire une seconde, puis céder la place au repli en mémoire, au lieu de
+# bloquer un worker gunicorn.
+OPTIONS_REDIS_LIMITES = {
+    "socket_connect_timeout": 1,
+    "socket_timeout": 1,
+    "health_check_interval": 30,
+}
+
+
+HOTES_LOCAUX = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def options_stockage_limites(uri: str) -> dict:
+    """Options du stockage des limites : les délais Redis pour une URI
+    `redis://` ou `rediss://`, rien pour `memory://` (qui refuserait des
+    options inconnues)."""
+    return dict(OPTIONS_REDIS_LIMITES) if uri.startswith(("redis://", "rediss://")) else {}
 
 
 def _secret_valide(valeur: str) -> bool:
@@ -231,6 +291,64 @@ class ProductionConfig(Config):
                 "JWT_SECRET_KEY et OTP_HMAC_KEY : générez-en un à part."
             )
         self.TACHES_NOCTURNES_JETON = jeton
+
+        # Verrou d'origine (lot B) : actif, il lui faut des jetons forts et
+        # distincts des autres secrets (ils sont saisis chez Cloudflare).
+        jetons_origine = [j.strip() for j in self.ORIGINE_JETONS.split(",") if j.strip()]
+        if self.ORIGINE_VERROU != "off" and not jetons_origine:
+            raise RuntimeError(
+                f"ORIGINE_VERROU={self.ORIGINE_VERROU} exige ORIGINE_JETONS "
+                "(RUNBOOK §15), sinon toutes les requêtes seraient refusées "
+                "ou journalisées."
+            )
+        if any(not _secret_valide(j) for j in jetons_origine):
+            raise RuntimeError(
+                f"Un jeton d'ORIGINE_JETONS est trop court (moins de {LONGUEUR_MIN_SECRET} "
+                "caractères) ou égal à une valeur d'exemple publique. Générez-en un avec : "
+                'python -c "import secrets; print(secrets.token_urlsafe(32))"'
+            )
+        autres = {self.SECRET_KEY, self.JWT_SECRET_KEY, self.OTP_HMAC_KEY, jeton} - {""}
+        if autres.intersection(jetons_origine):
+            raise RuntimeError(
+                "Les jetons d'ORIGINE_JETONS doivent être distincts des autres "
+                "secrets : générez-en un à part."
+            )
+
+        # Turnstile (lot C) : un mode actif sans secret ne vérifierait rien ;
+        # une clé de test publique laisserait passer tous les robots.
+        turnstile = self.TURNSTILE_SECRET
+        if self.TURNSTILE_MODE != "off" and not turnstile:
+            raise RuntimeError(
+                f"TURNSTILE_MODE={self.TURNSTILE_MODE} exige TURNSTILE_SECRET "
+                "(RUNBOOK §17)."
+            )
+        if turnstile in SECRETS_TEST_TURNSTILE:
+            raise RuntimeError(
+                "TURNSTILE_SECRET est une clé de test publique de Cloudflare : "
+                "utilisez la clé secrète du widget (RUNBOOK §17)."
+            )
+        if turnstile and turnstile in autres.union(jetons_origine):
+            raise RuntimeError(
+                "TURNSTILE_SECRET doit être distinct des autres secrets."
+            )
+
+        # Limites de débit (lot A) : `memory://` reste accepté (dépannage
+        # documenté, RUNBOOK §14), mais la production doit compter dans Redis.
+        uri = self.RATELIMIT_STORAGE_URI
+        journal = logging.getLogger("tcheyna.config")
+        if not uri.startswith(("redis://", "rediss://")):
+            journal.warning(
+                "RATELIMIT_STORAGE_URI n'est pas un Redis : chaque worker compte "
+                "ses propres limites de débit, remises à zéro à chaque "
+                "redémarrage (RUNBOOK §14)."
+            )
+        elif uri.startswith("redis://") and urlparse(uri).hostname not in HOTES_LOCAUX:
+            # Sans TLS, le mot de passe Redis circulerait en clair sur Internet.
+            # Le message ne cite jamais l'URI (elle porte le mot de passe).
+            journal.warning(
+                "RATELIMIT_STORAGE_URI vise un Redis distant sans TLS : utilisez "
+                "le schéma rediss:// (RUNBOOK §14)."
+            )
 
 
 class TestingConfig(Config):

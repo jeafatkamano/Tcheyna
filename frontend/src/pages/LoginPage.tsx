@@ -7,7 +7,7 @@
  */
 import { Capacitor } from "@capacitor/core";
 import { Lock, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { effacerMotifDeconnexion, lireMotifDeconnexion } from "../api";
@@ -27,6 +27,7 @@ import { Monogramme } from "../components/Marque";
 import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useApi";
 import { transitionPage } from "../lib/transitions";
+import { useTurnstile } from "../securite/useTurnstile";
 
 /** Retour de la page « Mot de passe oublié » après une réinitialisation réussie. */
 const MESSAGE_REINITIALISATION =
@@ -42,7 +43,15 @@ export function LoginPage() {
   const [identifiant, setIdentifiant] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
 
-  const connexion = useAction(connecter);
+  // Turnstile seulement si le serveur l'exige (après 3 échecs, lot C) : une
+  // connexion normale ne charge jamais le script.
+  const robot = useTurnstile("login");
+  const { proteger } = robot;
+  const connecterProtege = useCallback(
+    (id: string, mdp: string) => proteger((jeton) => connecter(id, mdp, jeton), { apresRefus: true }),
+    [proteger, connecter],
+  );
+  const connexion = useAction(connecterProtege);
   // Déconnexion forcée (session révoquée, compte désactivé) : on dit pourquoi
   // au lieu d'un renvoi muet. Lu une fois, effacé après affichage.
   const [motif, setMotif] = useState(lireMotifDeconnexion);
@@ -142,6 +151,7 @@ export function LoginPage() {
               Mot de passe oublié ?
             </Link>
           </div>
+          {robot.zone}
           <MessageErreur message={connexion.erreur ?? motif} />
         </div>
 

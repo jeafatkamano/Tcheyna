@@ -3,7 +3,9 @@
 L'application Android est le frontend React emballé avec
 [Capacitor](https://capacitorjs.com). L'interface est **dans l'APK** : l'appli
 s'ouvre sans réseau et pendant le réveil de l'API Render gratuite (~50 s).
-Seules les données passent par `https://tcheyna-api.onrender.com/api`.
+Seules les données passent par l'API : `https://tcheyna-api.onrender.com/api`
+aujourd'hui, `https://api.tcheyna.com/api` après la bascule Cloudflare
+(variable de dépôt `VITE_API_URL`, `docs/RUNBOOK_PHASE1.md` §16 e).
 
 > Chaque changement d'interface demande une **nouvelle APK** : le site web se
 > met à jour seul, l'appli installée non.
@@ -92,7 +94,8 @@ met à jour la précédente sans perdre la session de l'utilisateur.
 
 - **CORS** : l'origine de la WebView Android est `https://localhost`. Elle doit
   figurer dans `CORS_ORIGINS` du service Render `tcheyna-api`
-  (`https://tcheyna.onrender.com,https://localhost`). Ce n'est pas une faille :
+  (`https://tcheyna.com,https://tcheyna.onrender.com,https://localhost` après la
+  bascule, §16). Ce n'est pas une faille :
   la session est un jeton envoyé dans l'en-tête `Authorization` (stocké dans
   `localStorage`), jamais un cookie ; une autre page servie sur
   `https://localhost` n'a pas ce jeton et ne peut pas agir à la place d'un

@@ -321,9 +321,10 @@ class Erreur(Contrat):
     champ (sur un 422 ; vide ou absente ailleurs). Champs propres à certaines
     réponses :
       • `reessayer_dans` (429) : secondes avant de réessayer ;
-      • `action_requise` (402, 403) : ce que l'utilisateur doit faire
+      • `action_requise` (400, 402, 403) : ce que l'utilisateur doit faire
         (`payer_frais_mise_en_relation`, `verifier_telephone`,
-        `verifier_identite`) ; `paiement` : le paiement attendu (402), ou le
+        `verifier_identite`, `verifier_robot` : résoudre le widget
+        Turnstile, lot C) ; `paiement` : le paiement attendu (402), ou le
         paiement précédent du même service, confirmé ou encore en attente
         (409 de `POST /payments/initier`) ;
       • `motif` (409 d'un envoi dans une conversation fermée, lot 2.8) ;
@@ -334,7 +335,7 @@ class Erreur(Contrat):
     details: list[DetailErreur] = None
     reessayer_dans: int = None
     action_requise: Literal["payer_frais_mise_en_relation", "verifier_telephone",
-                            "verifier_identite"] = None
+                            "verifier_identite", "verifier_robot"] = None
     paiement: PaiementAttendu | Payment = None
     paiement_requis: Literal["certification"] = None
     motif: MotifFermeture = None

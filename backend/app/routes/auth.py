@@ -18,6 +18,8 @@ from flask_jwt_extended import (
     jwt_required,
 )
 from flask_limiter.util import get_remote_address
+from limits.errors import StorageError
+from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -36,6 +38,7 @@ from app.schemas.auth import (
 )
 from app.services import notifications as notify
 from app.services import sms
+from app.services.turnstile import exiger_humain
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -136,6 +139,23 @@ def hacher_otp(otp_id, code):
     return hmac.new(_cle_otp(), f"{otp_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
+def _empreinte_limite(valeur):
+    """Empreinte d'un e-mail ou d'un numéro pour une clé de limite de débit.
+
+    Les compteurs vivent dans un Redis tiers (Upstash, lot A) : on n'y écrit
+    jamais l'identifiant en clair. HMAC-SHA256 sous une clé dérivée de
+    SECRET_KEY dans son propre domaine (ni celle des sessions, ni celle des
+    OTP), tronqué à 128 bits : assez pour éviter toute collision entre deux
+    saisies, et sans la clé on ne remonte pas d'un numéro guinéen (espace
+    trop petit pour un simple SHA-256) à la saisie. Une valeur vide reste
+    vide : la clé retombe sur l'IP seule, comme avant."""
+    if not valeur:
+        return ""
+    cle = hmac.new(current_app.config["SECRET_KEY"].encode(), b"tcheyna/limites/v1",
+                   hashlib.sha256).digest()
+    return hmac.new(cle, valeur.encode(), hashlib.sha256).hexdigest()[:32]
+
+
 def _email_saisi():
     """E-mail du corps de la connexion, normalisé comme le compare la route
     (espaces retirés, minuscules). Relu du corps brut : le schéma n'est pas
@@ -149,7 +169,7 @@ def _cle_connexion_email():
     """Clé de la limite par e-mail, toutes IP confondues. Le préfixe la
     distingue d'une clé par IP. Un corps sans e-mail partage la clé
     « email: », sans effet : le schéma le refuse (422), qui ne compte pas."""
-    return f"email:{_email_saisi()}"
+    return f"email:{_empreinte_limite(_email_saisi())}"
 
 
 def _echec_connexion(reponse):
@@ -168,7 +188,7 @@ def _cle_connexion():
     """Clé de la limite de connexion : IP + e-mail saisi. L'e-mail est relu
     du corps brut (le schéma n'est pas encore passé) ; un corps illisible
     donne une clé par IP seule."""
-    return f"{get_remote_address()}|{_email_saisi()}"
+    return f"{get_remote_address()}|{_empreinte_limite(_email_saisi())}"
 
 
 def send_sms_otp(phone, code, texte=None):
@@ -205,6 +225,7 @@ def emettre_tokens(user):
 @auth_bp.route("/register", methods=["POST"])
 @limiter.limit(LIMITE_INSCRIPTION)
 @valider_corps(Inscription)
+@exiger_humain("register")
 def register(corps):
     email = corps.email
     if User.query.filter_by(email=email).first():
@@ -299,12 +320,12 @@ def _pas_une_connexion_par_telephone():
 def _cle_connexion_telephone_ip():
     """IP + numéro normalisé : « 622 52 92 52 » et « +224622529252 » partagent
     la même clé, alors que la limite par e-mail compte la saisie brute."""
-    return f"telephone:{_telephone_de_connexion()}|{get_remote_address()}"
+    return f"telephone:{_empreinte_limite(_telephone_de_connexion())}|{get_remote_address()}"
 
 
 def _cle_connexion_telephone():
     """Numéro normalisé, toutes IP confondues."""
-    return f"telephone:{_telephone_de_connexion()}"
+    return f"telephone:{_empreinte_limite(_telephone_de_connexion())}"
 
 
 def _compte_a_connecter(identifiant):
@@ -322,6 +343,75 @@ def _compte_a_connecter(identifiant):
 
 
 # ─── POST /api/auth/login ─────────────────────────────────────
+
+# ─── Turnstile à la connexion (lot C) ───────────────────────
+# La preuve « humain » n'est exigée qu'après plusieurs échecs récents : une
+# connexion normale, sur un téléphone d'entrée de gamme, ne charge jamais le
+# widget. Deux compteurs, dans le stockage des limites (Redis en production) :
+#   • par identifiant (e-mail ou numéro normalisé), toutes IP confondues :
+#     3 échecs suffisent, même si le robot change d'IP ;
+#   • par IP, tous identifiants confondus : un robot qui essaie un mot de
+#     passe sur beaucoup de comptes. Seuil plus haut, car beaucoup d'abonnés
+#     mobiles partagent une IP (NAT des opérateurs) ; l'effet n'est qu'un
+#     widget à résoudre.
+# Les clés ne portent que des empreintes (`_empreinte_limite`), jamais
+# l'e-mail ni le numéro en clair.
+SEUIL_ECHECS_PAR_IDENTIFIANT = 3
+SEUIL_ECHECS_PAR_IP = 10
+FENETRE_ECHECS_SECONDES = 15 * 60
+# Redis injoignable ou en erreur : le compteur est ignoré (les limites de
+# débit, avec leur repli en mémoire, restent en place).
+ERREURS_STOCKAGE = (OSError, RedisError, StorageError)
+
+
+def _stockage_echecs():
+    """Le stockage que les limites utilisent en ce moment : Redis, ou le
+    repli en mémoire de flask-limiter quand Redis est tombé (sans quoi chaque
+    connexion paierait un délai de connexion à un Redis mort)."""
+    return limiter.limiter.storage
+
+
+def _cles_echecs_de_connexion():
+    identifiant = _telephone_de_connexion() or _email_saisi()
+    return (
+        (f"tcheyna:echecs-connexion:id:{_empreinte_limite(identifiant)}",
+         SEUIL_ECHECS_PAR_IDENTIFIANT),
+        (f"tcheyna:echecs-connexion:ip:{_empreinte_limite(get_remote_address() or '')}",
+         SEUIL_ECHECS_PAR_IP),
+    )
+
+
+def _compter_echec_de_connexion():
+    try:
+        for cle, _ in _cles_echecs_de_connexion():
+            _stockage_echecs().incr(cle, FENETRE_ECHECS_SECONDES)
+    except ERREURS_STOCKAGE as exc:  # stockage injoignable : les limites restent
+        current_app.logger.warning("Compteur d'échecs de connexion indisponible (%s).",
+                                   exc.__class__.__name__)
+
+
+def _oublier_echecs_de_connexion():
+    """Après une connexion réussie, l'identifiant repart de zéro : quelques
+    fautes de frappe n'imposent pas le widget à la connexion suivante. Le
+    compteur par IP, lui, reste (un robot qui réussit sur un compte continue
+    d'être compté sur les autres)."""
+    try:
+        cle, _ = _cles_echecs_de_connexion()[0]
+        _stockage_echecs().clear(cle)
+    except ERREURS_STOCKAGE as exc:
+        current_app.logger.warning("Compteur d'échecs de connexion indisponible (%s).",
+                                   exc.__class__.__name__)
+
+
+def _trop_d_echecs_de_connexion():
+    try:
+        return any(_stockage_echecs().get(cle) >= seuil
+                   for cle, seuil in _cles_echecs_de_connexion())
+    except ERREURS_STOCKAGE as exc:
+        current_app.logger.warning("Compteur d'échecs de connexion indisponible (%s).",
+                                   exc.__class__.__name__)
+        return False
+
 
 @auth_bp.route("/login", methods=["POST"])
 # Connexion par téléphone (lot 3.8) : les mêmes limites que l'e-mail, sur le
@@ -342,19 +432,24 @@ def _compte_a_connecter(identifiant):
 @limiter.limit(LIMITE_CONNEXION_PAR_EMAIL, key_func=_cle_connexion_email,
                deduct_when=_echec_connexion)
 @valider_corps(Connexion)
+@exiger_humain("login", quand=_trop_d_echecs_de_connexion)
 def login(corps):
     user = _compte_a_connecter(corps.email)
     if not user:
         check_password_hash(HASH_FACTICE, corps.password)  # temps égalisé, résultat ignoré
+        _compter_echec_de_connexion()
         return jsonify({"error": "Identifiants incorrects"}), 401
     if not check_password_hash(user.password_hash, corps.password):
+        _compter_echec_de_connexion()
         return jsonify({"error": "Identifiants incorrects"}), 401
 
     if not user.is_active:
+        _compter_echec_de_connexion()
         return jsonify({"error": "Compte désactivé. Contactez le support."}), 403
 
     user.last_login_at = datetime.utcnow()
     db.session.commit()
+    _oublier_echecs_de_connexion()
 
     return jsonify({
         "message": "Connexion réussie",
@@ -515,6 +610,7 @@ def _alerter_plafond_global(fenetres):
 @auth_bp.route("/send-otp", methods=["POST"])
 @current_user_required
 @valider_corps(EnvoiOTP)
+@exiger_humain("send_otp")
 def send_otp(current_user, corps):
     # Verrou sur la ligne du compte (PostgreSQL ; sans effet sur SQLite) : deux
     # envois simultanés du même compte sont traités l'un après l'autre, ce qui
@@ -817,7 +913,7 @@ def _cle_telephone_oubli():
     """Numéro normalisé du corps brut (le schéma n'est pas encore passé)."""
     corps = request.get_json(silent=True)
     brut = corps.get("phone") if isinstance(corps, dict) else None
-    return f"telephone:{_telephone_valide(brut) or ''}"
+    return f"telephone:{_empreinte_limite(_telephone_valide(brut))}"
 
 
 def _telephone_ou_422(brut):
@@ -850,6 +946,7 @@ def _envoi_otp_refuse(user, phone, maintenant):
 @limiter.limit(LIMITE_OUBLI_PAR_IP)
 @limiter.limit(LIMITE_OUBLI_PAR_TELEPHONE, key_func=_cle_telephone_oubli)
 @valider_corps(DemandeReinitialisation)
+@exiger_humain("mot_de_passe_oublie")
 def mot_de_passe_oublie(corps):
     phone = _telephone_ou_422(corps.phone)
     # Aucun fournisseur SMS configuré : même réponse pour tous les numéros,

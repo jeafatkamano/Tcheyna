@@ -18,8 +18,11 @@ requests==2.33.1
 pydantic==2.13.5
 # Limitation de débit (lot 1.4). `limits` porte les stockages des compteurs :
 # épinglé comme alembic, une mise à jour pourrait changer leur comportement.
-flask-limiter==4.1.1
+# Extra `redis` (lot A) : compteurs partagés entre workers dans Upstash
+# (RATELIMIT_STORAGE_URI = rediss://…). Le client redis est épinglé lui aussi.
+flask-limiter[redis]==4.1.1
 limits==5.8.0
+redis==7.4.1
 africastalking==1.2.7
 # Ré-encodage des photos publiques (EXIF/GPS retirés, 1280 px, WebP) et
 # contrôle du contenu réel. Roues manylinux pour Python 3.12 et 3.13.

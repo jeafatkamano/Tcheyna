@@ -19,6 +19,7 @@ from app.models import (
     TenantPassport,
     User,
 )
+from app.origine import CLE_VIA_CLOUDFLARE, lire_jetons
 from app.routes import role_required
 from app.routes.listings import _retirer
 from app.schemas import erreur_champ, valider_corps
@@ -26,7 +27,7 @@ from app.schemas.admin import Decision, Remboursement, StatutCompte
 from app.schemas.payments import A_REMBOURSER, PAIEMENTS_HORS_PLATEFORME, REMBOURSE
 from app.services import donnees_personnelles as dp
 from app.services import notifications as notify
-from app.services import sms, stockage
+from app.services import sms, stockage, turnstile
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -55,6 +56,39 @@ def _liens_pieces(passport):
             for cle, url in champs.items() if url}
 
 
+def _stockage_limites_joignable() -> bool:
+    """Le stockage des limites de débit (Redis Upstash en production) répond-il ?
+    Un ping, borné par le délai de socket de 1 s (config.OPTIONS_REDIS_LIMITES)."""
+    from app import limiter
+    try:
+        return bool(limiter.storage.check())
+    except Exception:  # noqa: BLE001 — tout échec du client vaut « injoignable »
+        return False
+
+
+def _consequence_origine(mode: str, via_cloudflare: bool) -> str:
+    """Effet du verrou d'origine (lot B, RUNBOOK §15) en une phrase."""
+    if mode == "bloquer":
+        return "Les accès directs à Render sont refusés (403), sauf /health."
+    if mode == "observer":
+        return ("Les accès directs à Render sont servis mais journalisés "
+                "(« Accès hors Cloudflare ») : passer à « bloquer » quand il n'y en a plus.")
+    if via_cloudflare:
+        return ("Cette requête est passée par Cloudflare, mais le verrou est inactif : "
+                "les accès directs à Render restent possibles.")
+    return "Verrou inactif : l'IP client vient de X-Forwarded-For (TRUSTED_PROXY_HOPS)."
+
+
+def _consequence_limites(schema: str, joignable: bool) -> str | None:
+    if not joignable:
+        return ("Stockage des limites injoignable : chaque worker compte en mémoire "
+                "(repli), les limites restent appliquées mais ne sont plus partagées.")
+    if schema == "memory":
+        return ("Compteurs en mémoire, propres à chaque worker et remis à zéro à "
+                "chaque redémarrage : brancher Redis Upstash (RUNBOOK §14).")
+    return None
+
+
 # ─── GET /api/admin/diagnostic ───────────────────────────────
 
 @admin_bp.route("/diagnostic", methods=["GET"])
@@ -76,6 +110,10 @@ def diagnostic(current_user):
     stockage_pret, consequence = stockage.verifier_acces()
     fournisseurs_sms = sms.fournisseurs_configures()
 
+    stockage_limites = current_app.config.get("RATELIMIT_STORAGE_URI", "").split("://")[0]
+    limites_joignable = _stockage_limites_joignable()
+    origine_verrou = current_app.config.get("ORIGINE_VERROU", "off")
+    via_cloudflare = bool(request.environ.get(CLE_VIA_CLOUDFLARE))
     return jsonify({
         "stockage": {
             "operationnel": stockage_pret,
@@ -119,11 +157,26 @@ def diagnostic(current_user):
             "x_forwarded_for_entrees": len([
                 e for e in request.headers.get("X-Forwarded-For", "").split(",") if e.strip()
             ]),
-            # Présence seulement : ces en-têtes ne sont pas utilisés tant
-            # qu'on ignore si Render les écrase (sinon, falsifiables).
+            # Présence seulement. CF-Connecting-IP ne sert d'IP client que si
+            # la requête porte un jeton d'origine valide (via_cloudflare) :
+            # seul, il est falsifiable par un accès direct.
             "true_client_ip_present": "True-Client-IP" in request.headers,
             "cf_connecting_ip_present": "CF-Connecting-IP" in request.headers,
-            "limites_stockage": current_app.config.get("RATELIMIT_STORAGE_URI", "").split("://")[0],
+            # Verrou d'origine (lot B) : le nombre de jetons, jamais leur valeur.
+            "origine_verrou": origine_verrou,
+            "origine_jetons_configures": len(lire_jetons(current_app.config.get("ORIGINE_JETONS"))),
+            "via_cloudflare": via_cloudflare,
+            "origine_consequence": _consequence_origine(origine_verrou, via_cloudflare),
+            # Schéma seulement (« rediss », « memory ») : l'URI porte le
+            # jeton Upstash et ne sort jamais de la configuration.
+            "limites_stockage": stockage_limites,
+            "limites_joignable": limites_joignable,
+            "limites_consequence": _consequence_limites(stockage_limites, limites_joignable),
+            # Turnstile (lot C) : le mode en vigueur (`off` sans secret) et la
+            # présence du secret, jamais sa valeur.
+            "turnstile_mode": turnstile.mode_actif(),
+            "turnstile_secret_configure": bool(current_app.config.get("TURNSTILE_SECRET")),
+            "turnstile_hotes": sorted(turnstile.lire_hotes(current_app.config.get("TURNSTILE_HOTES"))),
         },
     }), 200
 

@@ -14,7 +14,10 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import Config
+from app.origine import OrigineCloudflare, lire_jetons
+from app.services.turnstile import EN_TETE_JETON as EN_TETE_JETON_TURNSTILE
+from app.services.turnstile import MODES as MODES_TURNSTILE
+from config import Config, options_stockage_limites
 
 db = SQLAlchemy()
 jwt = JWTManager()
@@ -87,10 +90,27 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
+    # Turnstile (lot C) : un mode mal orthographié laisserait croire à une
+    # protection active ; mieux vaut refuser de démarrer.
+    if app.config.get("TURNSTILE_MODE", "off") not in MODES_TURNSTILE:
+        raise ValueError(
+            f"TURNSTILE_MODE doit valoir {', '.join(MODES_TURNSTILE)} "
+            f"(reçu : {app.config.get('TURNSTILE_MODE')!r})."
+        )
+
     # Derrière le répartiteur de Render, REMOTE_ADDR est l'IP du proxy :
     # ProxyFix la remplace par l'entrée de X-Forwarded-For posée par le
     # dernier proxy de confiance. Les entrées plus à gauche, écrites par le
     # client, sont ignorées : elles sont falsifiables.
+    # Sous ProxyFix, le verrou d'origine (lot B, app/origine.py) remplace
+    # cette IP par CF-Connecting-IP quand la requête porte le jeton que seul
+    # Cloudflare ajoute, et bloque ou journalise les accès directs selon
+    # ORIGINE_VERROU.
+    app.wsgi_app = OrigineCloudflare(
+        app.wsgi_app,
+        lire_jetons(app.config.get("ORIGINE_JETONS", "")),
+        app.config.get("ORIGINE_VERROU", "off"),
+    )
     sauts = app.config.get("TRUSTED_PROXY_HOPS", 0)
     if sauts > 0:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=sauts, x_proto=0, x_host=0,
@@ -100,6 +120,11 @@ def create_app(config_class=Config):
     db.init_app(app)
     jwt.init_app(app)
     migrate.init_app(app, db)
+    # Délais courts pour un stockage Redis (lot A), rien pour `memory://`.
+    app.config.setdefault(
+        "RATELIMIT_STORAGE_OPTIONS",
+        options_stockage_limites(app.config["RATELIMIT_STORAGE_URI"]),
+    )
     # Chaque `init_app` repart d'un stockage neuf : les compteurs ne fuient
     # pas d'une application (ou d'un test) à l'autre.
     limiter.init_app(app)
@@ -110,7 +135,9 @@ def create_app(config_class=Config):
         resources=r"^(?!/api/interne/).*",
         origins=app.config["CORS_ORIGINS"],
         supports_credentials=True,
-        allow_headers=["Content-Type", "Authorization"],
+        # X-Turnstile-Jeton (lot C) : sans lui, le préflight le refuse et le
+        # navigateur annule l'inscription, l'OTP et le mot de passe oublié.
+        allow_headers=["Content-Type", "Authorization", EN_TETE_JETON_TURNSTILE],
     )
 
     # ─── Blueprints ─────────────────────────────────────────
