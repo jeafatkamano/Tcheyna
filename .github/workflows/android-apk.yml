@@ -43,6 +43,9 @@ jobs:
       # (Settings → Secrets and variables → Actions → Variables) posée à la
       # bascule Cloudflare (RUNBOOK §16 e) 6) ; d'ici là, l'adresse Render.
       VITE_API_URL: ${{ vars.VITE_API_URL || 'https://tcheyna-api.onrender.com/api' }}
+      # Lot C : Site Key Turnstile (variable de dépôt, publique). Vide : pas
+      # de widget, l'API en mode off ou observer accepte les requêtes.
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       # Présent seulement si le secret existe (jamais sur une PR d'un fork).
       KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       # Vrai pour un tag apk-v* (push ou workflow_dispatch lancé sur le tag) :

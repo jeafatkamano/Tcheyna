@@ -203,6 +203,10 @@ services:
       # quand https://api.tcheyna.com/health répond (§16 d).
       - key: VITE_API_URL
         value: https://api.tcheyna.com/api
+      # Lot C : Site Key Turnstile (publique, mais propre au compte
+      # Cloudflare). Vide : le script n'est jamais chargé. RUNBOOK §17 b).
+      - key: VITE_TURNSTILE_SITE_KEY
+        sync: false
 
     # Application monopage : toute route inconnue doit servir index.html.
     # Sans cette règle, recharger /tenant/dashboard ou ouvrir un lien partagé
@@ -243,17 +247,20 @@ services:
       #     l'ancienne adresse Render reste permise pendant la bascule
       #     (§16), le temps que les anciennes versions du site disparaissent.
       #   • blob: : aperçus des photos avant téléversement.
+      #   • challenges.cloudflare.com : script et iframe du widget Turnstile
+      #     (lot C, src/securite/turnstile.ts).
       - path: /*
         name: Content-Security-Policy
         value: >-
           default-src 'self';
-          script-src 'self' 'unsafe-hashes' 'sha256-9gOBGqEQINNDuds+tkXbNzih6klbz+KeCyxEj4KRLeM=';
+          script-src 'self' https://challenges.cloudflare.com 'unsafe-hashes' 'sha256-9gOBGqEQINNDuds+tkXbNzih6klbz+KeCyxEj4KRLeM=';
           style-src 'self' https://fonts.googleapis.com 'sha256-4fLmxw9BupI3iooEXtTtNH0Cs3dvHVHAPY1IjcoaLJc=';
           font-src 'self' https://fonts.gstatic.com;
           img-src 'self' blob: https://*.supabase.co https://api.tcheyna.com https://tcheyna-api.onrender.com;
           connect-src 'self' https://api.tcheyna.com https://tcheyna-api.onrender.com https://*.supabase.co;
           manifest-src 'self';
           worker-src 'self';
+          frame-src https://challenges.cloudflare.com;
           frame-ancestors 'none';
           base-uri 'self';
           form-action 'self';

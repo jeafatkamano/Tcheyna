@@ -42,6 +42,7 @@ import { decritPar } from "../lib/aria";
 import { useAuth } from "../context/AuthContext";
 import { ATTENTE_RENVOI_S } from "../hooks/useVerificationTelephone";
 import { vibrerLegerement } from "../lib/vibration";
+import { useTurnstile } from "../securite/useTurnstile";
 
 /** Règle du serveur (`MotDePasse` : 8 à 128 caractères). */
 const LONGUEUR_MIN = 8;
@@ -143,6 +144,8 @@ export function MotDePasseOubliePage() {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [erreursChamps, setErreursChamps] = useState<ErreursChamps>({});
+  // Préchargé : chaque demande de code coûte un SMS (lot C).
+  const robot = useTurnstile("mot_de_passe_oublie", { precharger: true });
 
   const renvoi = useCompteARebours();
   const attenteConfirmation = useCompteARebours();
@@ -183,7 +186,8 @@ export function MotDePasseOubliePage() {
     }
     setEnCours(true);
     try {
-      const reponse = await authAPI.demanderReinitialisation(phone.trim());
+      const numero = phone.trim();
+      const reponse = await robot.proteger((jeton) => authAPI.demanderReinitialisation(numero, jeton));
       setMessageEnvoi(reponse.message);
       setExpireDans(reponse.expire_dans ?? null);
       renvoi.demarrer(ATTENTE_RENVOI_S);
@@ -242,6 +246,8 @@ export function MotDePasseOubliePage() {
       <p className="sr-only" aria-live="polite">
         {annonceRenvoi}
       </p>
+      {/* Hors des deux formulaires : le même widget sert à l'envoi et au renvoi. */}
+      {robot.zone}
 
       {etape === "numero" ? (
         <form onSubmit={demanderCode} className="flex-1 flex flex-col" noValidate>

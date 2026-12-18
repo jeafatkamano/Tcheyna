@@ -71,7 +71,7 @@ describe("VerificationNumeroPage", () => {
   it("envoie le code une seule fois au numéro saisi, et l'annonce", async () => {
     await ouvrir();
     expect(envoyerOTP).toHaveBeenCalledOnce();
-    expect(envoyerOTP).toHaveBeenCalledWith("+224622529252");
+    expect(envoyerOTP).toHaveBeenCalledWith("+224622529252", undefined);
     expect(conteneur.querySelector("h1")?.textContent).toBe("Vérifiez votre numéro");
     expect(conteneur.textContent).toContain("a été envoyé au +224 622 52 92 52");
     expect(conteneur.textContent).toContain("Renvoyer le code dans 60 s");

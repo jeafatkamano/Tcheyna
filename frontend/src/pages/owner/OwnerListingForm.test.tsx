@@ -279,7 +279,7 @@ describe("OwnerListingForm — téléphone vérifié pour publier", () => {
 
     act(() => boutons("Recevoir le code par SMS")[0].click());
     await attendreUnPeu();
-    expect(envoyerOTP).toHaveBeenCalledWith("622000000");
+    expect(envoyerOTP).toHaveBeenCalledWith("622000000", undefined);
 
     saisir(
       document.querySelector<HTMLInputElement>('input[aria-label="Code de vérification"]')!,
