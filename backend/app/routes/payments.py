@@ -552,7 +552,10 @@ def _verifier_aupres_de_cinetpay(transaction_id):
     # client, code inattendu) laisse la porte ouverte à un succès ultérieur.
     if statut == "REFUSED":
         return REFUSE, donnees
-    current_app.logger.info("Transaction CinetPay %s non conclue : %s", transaction_id, resultat)
+    # Code et statut seulement : `data` porte le moyen de paiement, l'opérateur
+    # et les métadonnées du client, à ne pas recopier dans les journaux.
+    current_app.logger.info("Transaction CinetPay %s non conclue : code %s, statut %s",
+                            transaction_id, str(resultat.get("code"))[:16], str(statut)[:32])
     return INCONNU, donnees
 
 

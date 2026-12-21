@@ -508,7 +508,7 @@ def marquer_rembourse(current_user, payment_id, corps):
 
     paiement.statut = REMBOURSE
     current_app.logger.info("Paiement %s remboursé par %s (réf. %s)", paiement.id,
-                            current_user.id, corps.reference_remboursement or "—")
+                            current_user.id, (corps.reference_remboursement or "—")[:64])
     notify.paiement_rembourse(paiement)
     db.session.commit()
     return jsonify({"message": "Paiement marqué remboursé", "paiement": paiement.to_dict()}), 200
