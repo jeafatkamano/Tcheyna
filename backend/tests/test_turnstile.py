@@ -167,6 +167,14 @@ def test_observer_sans_jeton_sert_et_journalise(client, caplog):
 
 
 @reglage("observer")
+def test_observer_sans_jeton_atteint_les_journaux(client, capsys):
+    """Sans `caplog` (qui abaisse le niveau) : la ligne doit sortir telle que
+    Render la reçoit, avec le nom cherché par le RUNBOOK §17 c."""
+    assert _inscription(client).status_code == 201
+    assert "INFO tcheyna.turnstile : Requête sans jeton Turnstile" in capsys.readouterr().err
+
+
+@reglage("observer")
 def test_observer_jeton_refuse_sert_et_journalise(client, siteverify, caplog):
     siteverify(succes=False, codes=["invalid-input-response"])
     with caplog.at_level(logging.INFO, logger="tcheyna.turnstile"):

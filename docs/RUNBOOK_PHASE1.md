@@ -1068,7 +1068,9 @@ dès que `VITE_TURNSTILE_SITE_KEY` est renseignée.
 2. `GET /api/admin/diagnostic` : `reseau.turnstile_mode` = `observer`,
    `turnstile_secret_configure` = `true`.
 3. Laisser tourner **au moins une semaine après la diffusion du nouvel APK**.
-   Render → Logs, chercher `tcheyna.turnstile` :
+   Render → Logs, chercher `tcheyna.turnstile` (lignes de la forme
+   `INFO tcheyna.turnstile : …`, émises depuis le correctif des journaux de
+   décembre 2026 ; avant, le niveau INFO était perdu) :
    - `Requête sans jeton Turnstile` : anciens APK ou robots ;
    - `Jeton Turnstile refusé` : robots, ou hostnames du a) 1 incomplets
      (`hôte non autorisé` dans le message).

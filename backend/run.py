@@ -7,6 +7,7 @@ Production    : gunicorn run:app
 import os
 
 from app import create_app, db
+from app.journaux import configurer_journaux
 from app.models import (
     Conversation,
     Favorite,
@@ -22,6 +23,9 @@ from app.models import (
 )
 from config import get_config
 
+# Avant get_config() : ses avertissements (ex. RATELIMIT_STORAGE_URI hors
+# Redis) sortent alors nommés `tcheyna.config` (app/journaux.py).
+configurer_journaux()
 app = create_app(get_config())
 
 
