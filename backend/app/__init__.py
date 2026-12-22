@@ -14,6 +14,7 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from app.journaux import configurer_journaux, regler_journal_flask
 from app.origine import OrigineCloudflare, lire_jetons
 from app.services.turnstile import EN_TETE_JETON as EN_TETE_JETON_TURNSTILE
 from app.services.turnstile import MODES as MODES_TURNSTILE
@@ -87,8 +88,12 @@ ENTETES_SECURITE = {
 
 
 def create_app(config_class=Config):
+    # Avant tout : sans cela, les lignes INFO (Turnstile en observer, SMS
+    # envoyés…) n'atteignent pas les journaux Render (app/journaux.py).
+    configurer_journaux()
     app = Flask(__name__)
     app.config.from_object(config_class)
+    regler_journal_flask(app)
 
     # Turnstile (lot C) : un mode mal orthographié laisserait croire à une
     # protection active ; mieux vaut refuser de démarrer.

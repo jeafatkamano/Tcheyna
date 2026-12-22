@@ -1,4 +1,5 @@
 """Blueprint payments : CinetPay simulé, aucun appel réel."""
+import logging
 from datetime import datetime, timedelta
 
 import pytest
@@ -212,6 +213,24 @@ def test_transaction_en_cours_chez_cinetpay_reste_en_attente(client, fabrique, b
 
     assert corps["paiement"]["statut"] == "pending"
     assert corps["message"] == "Paiement toujours en attente"
+
+
+def test_transaction_non_conclue_journalise_sans_les_donnees_cinetpay(client, fabrique, bailleur,
+                                                                     entetes, cinetpay, reseau,
+                                                                     caplog):
+    """La ligne INFO (visible en production, app/journaux.py) ne recopie pas
+    `data` : moyen de paiement, opérateur, métadonnées du client."""
+    paiement = fabrique.paiement(bailleur)
+    reseau.repondre("POST", cinetpay.url_check, json={"code": "662", "data": {
+        "status": "WAITING_FOR_CUSTOMER", "payment_method": "OMGN",
+        "operator_id": "MP-SECRET-42", "metadata": "client-622000111"}})
+
+    with caplog.at_level(logging.INFO):
+        _callback(client, paiement)
+
+    assert "code 662, statut WAITING_FOR_CUSTOMER" in caplog.text
+    for donnee in ("OMGN", "MP-SECRET-42", "622000111"):
+        assert donnee not in caplog.text
 
 
 def test_callback_sans_passerelle_configuree_laisse_en_attente(client, fabrique, bailleur):
