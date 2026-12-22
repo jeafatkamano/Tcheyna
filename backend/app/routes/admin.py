@@ -267,10 +267,14 @@ def verify_cni(current_user, user_id, corps):
 
     # R1 : une validation ne porte que sur une pièce effectivement déposée.
     # Le passeport fait foi, pas le drapeau `cni_uploaded`, qui peut dériver.
+    # Lot A : une CNI ne se valide qu'avec ses deux faces (ou un passeport) ;
+    # une pièce incomplète peut en revanche être refusée (et supprimée).
     passeport = user.passport
-    if not (passeport and (passeport.cni_recto_url or passeport.passport_url)):
-        if approuve:
-            raise erreur_champ("approuve", "piece_absente", "Aucune pièce d'identité déposée")
+    if approuve and not (passeport and passeport.identite_complete):
+        raise erreur_champ("approuve", "piece_absente",
+                           "Pièce d'identité incomplète : CNI recto et verso, ou passeport")
+    if not (passeport and (passeport.cni_recto_url or passeport.cni_verso_url
+                           or passeport.passport_url)):
         # Refus sans pièce : un drapeau `cni_uploaded` orphelin laisse le
         # compte dans la file d'attente. On la vide en remettant les drapeaux
         # à faux, sans notifier le rejet d'une pièce qui n'existe pas.

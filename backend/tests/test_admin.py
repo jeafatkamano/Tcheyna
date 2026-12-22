@@ -1,4 +1,6 @@
 """Blueprint admin : back-office de vérification."""
+import pytest
+
 from tests.conftest import SUPABASE_URL_TEST
 
 
@@ -42,7 +44,8 @@ def test_file_cni_avec_liens_signes(client, fabrique, admin, entetes, supabase):
 
 def test_validation_explicite_d_une_cni_deposee(client, fabrique, admin, entetes):
     candidat = fabrique.locataire(niveau=1, cni_uploaded=True, passeport=False)
-    fabrique.passeport(candidat, cni_recto_url="/uploads/cni.png", docs_uploaded=True)
+    fabrique.passeport(candidat, cni_recto_url="/uploads/cni.png",
+                       cni_verso_url="/uploads/cni-verso.png", docs_uploaded=True)
 
     reponse = client.put(f"/api/admin/verify-cni/{candidat.id}", headers=entetes(admin),
                          json={"approuve": True})
@@ -86,3 +89,35 @@ def test_revenus_sans_les_fonds_de_tiers(client, fabrique, admin, locataire, bai
     assert revenus["commissions"] == 120_000 + 120_000
     assert revenus["nb_paiements"] == 2
     assert revenus["fonds_de_tiers_historiques"] == 6_000_000
+
+
+@pytest.mark.parametrize("pieces", [
+    pytest.param({"cni_recto_url": "/uploads/recto.png"}, id="recto-seul"),
+    pytest.param({"cni_verso_url": "/uploads/verso.png"}, id="verso-seul"),
+])
+def test_cni_incomplete_ne_peut_pas_etre_validee(client, fabrique, admin, entetes, pieces):
+    """Lot A : il faut le recto et le verso (ou un passeport) pour valider."""
+    candidat = fabrique.locataire(niveau=1, cni_uploaded=True, passeport=False)
+    fabrique.passeport(candidat, docs_uploaded=True, **pieces)
+
+    reponse = client.put(f"/api/admin/verify-cni/{candidat.id}", headers=entetes(admin),
+                         json={"approuve": True})
+
+    assert reponse.status_code == 422
+    assert reponse.get_json()["details"][0]["code"] == "piece_absente"
+    assert candidat.cni_verified is False
+
+
+def test_cni_incomplete_peut_etre_refusee_et_supprimee(client, fabrique, admin, entetes,
+                                                       supabase):
+    candidat = fabrique.locataire(niveau=1, cni_uploaded=True, passeport=False)
+    fabrique.passeport(candidat, cni_recto_url="supabase://documents/recto.png",
+                       docs_uploaded=True)
+
+    reponse = client.put(f"/api/admin/verify-cni/{candidat.id}", headers=entetes(admin),
+                         json={"approuve": False, "motif": "Verso manquant"})
+
+    assert reponse.status_code == 200
+    assert candidat.passport.cni_recto_url is None
+    assert candidat.cni_uploaded is False
+    assert [a["url"] for a in supabase.suppressions] != []

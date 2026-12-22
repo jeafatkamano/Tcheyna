@@ -25,6 +25,7 @@ import { ScoreCircle } from "../components/BadgeVerification";
 import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useApi";
 import { useGeo } from "../hooks/useGeo";
+import { CONSEIL_PHOTO, faceManquante, POIDS_MAX_PIECE_MO } from "../lib/pieces";
 import { RegisterPage } from "./RegisterPage";
 
 const ETAPES = [
@@ -499,11 +500,17 @@ function ParcoursLocataire({
                   Documents justificatifs
                 </h3>
                 <p className="text-xs text-gray-500 -mt-2">
-                  Vérifiés manuellement sous 48 h. Formats acceptés : JPG, PNG, PDF (10 Mo max).
+                  Vérifiés manuellement sous 48 h. Formats acceptés : JPG, PNG, PDF (
+                  {POIDS_MAX_PIECE_MO} Mo max). CNI : une photo du recto et une du verso. {CONSEIL_PHOTO}
                 </p>
 
                 {DOCUMENTS.map((doc) => {
                   const envoye = documentsEnvoyes.has(doc.type);
+                  // Lot A : une face de CNI seule n'est pas encore en examen.
+                  const manque = faceManquante(doc.type, {
+                    cni_recto: documentsEnvoyes.has("cni_recto"),
+                    cni_verso: documentsEnvoyes.has("cni_verso"),
+                  });
                   return (
                     <label
                       key={doc.type}
@@ -532,7 +539,9 @@ function ParcoursLocataire({
                         <p className="font-semibold text-sm" style={{ color: "#1E293B" }}>
                           {doc.label}
                         </p>
-                        <p className="text-xs text-gray-400">{envoye ? "Envoyé — en cours d'examen" : doc.aide}</p>
+                        <p className="text-xs text-gray-400">
+                          {manque ?? (envoye ? "Envoyé — en cours d'examen" : doc.aide)}
+                        </p>
                       </div>
                     </label>
                   );

@@ -351,7 +351,7 @@ def enregistrer_image(image, dossier, nom):
     return _enregistrer(io.BytesIO(image.octets), dossier, nom, image.ext)
 
 
-def televerser(fichier, dossier, prefixe, extensions_permises=None):
+def televerser(fichier, dossier, prefixe, extensions_permises=None, controle=None):
     """Enregistre un fichier et retourne l'URL permettant de le relire.
 
     `dossier` sépare les usages (photos, avatars, documents) ; `prefixe`
@@ -359,6 +359,11 @@ def televerser(fichier, dossier, prefixe, extensions_permises=None):
     les audits possibles. Photos et avatars sont ré-encodés (`preparer_image`) ;
     les pièces privées sont stockées telles quelles, après contrôle de leur
     type réel (`type_reel`).
+
+    `controle(fichier, extension)` : contrôle supplémentaire d'une pièce
+    privée, appelé une fois son type réel établi et avant tout envoi au
+    stockage (lisibilité des pièces d'identité, `services/qualite_piece.py`).
+    Il lève une `ErreurStockage` pour refuser le fichier.
     """
     if dossier in DOSSIERS_REENCODES:
         image = preparer_image(fichier, dossier)
@@ -370,6 +375,8 @@ def televerser(fichier, dossier, prefixe, extensions_permises=None):
     # `jpeg` et `jpg` désignent le même type : l'extension déclarée est gardée.
     if not (reel == "jpg" and ext == "jpeg"):
         ext = reel
+    if controle:
+        controle(fichier, reel)
 
     # Un nom aléatoire évite qu'une URL devinée expose le document d'un autre.
     nom = f"{secure_filename(prefixe)}-{uuid.uuid4().hex[:12]}.{ext}"

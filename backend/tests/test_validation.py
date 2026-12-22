@@ -655,7 +655,8 @@ def test_front_administration(client, fabrique, admin, entetes):
     en_tetes = entetes(admin)
     # Pièces déposées : sans elles, la décision est refusée (R1, lot 1.4).
     cible = fabrique.locataire(niveau=1, cni_uploaded=True, passeport=False)
-    fabrique.passeport(cible, cni_recto_url="/uploads/cni.png", docs_uploaded=True,
+    fabrique.passeport(cible, cni_recto_url="/uploads/cni.png",
+                       cni_verso_url="/uploads/cni-verso.png", docs_uploaded=True,
                        income_doc_url="/uploads/revenus.pdf")
     annonce = fabrique.annonce(certification_status="pending")
 

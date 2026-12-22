@@ -7,6 +7,7 @@ from app import db
 from app.models import Notification, TenantPassport, User, Verification
 from app.services import donnees_personnelles as dp
 from tests.conftest import SUPABASE_URL_TEST
+from tests.pieces import fichier_piece
 
 PRIVE = f"{SUPABASE_URL_TEST}/storage/v1/object/tcheyna-documents/"
 # Dans le passé : un dépôt fait pendant un test (heure réelle) est toujours après.
@@ -322,7 +323,7 @@ def test_re_depot_remet_le_compteur(client, fabrique, admin, entetes, fichier_im
     assert len(_notifications(user, RELANCE)) == 1
 
     reponse = client.post("/api/passport/upload/income", headers=entetes(user),
-                          data={"file": fichier_image("paie.png")},
+                          data={"file": fichier_piece("paie.png")},
                           content_type="multipart/form-data")
     assert reponse.status_code == 200
     # Comportement actuel : un nouveau dépôt repasse par la validation.

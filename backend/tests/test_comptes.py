@@ -917,7 +917,7 @@ def test_verify_cni_sans_piece_validation_impossible(client, fabrique, admin, en
     assert reponse.status_code == 422
     assert reponse.get_json()["details"][0] == {
         "champ": "approuve", "code": "piece_absente",
-        "message": "Aucune pièce d'identité déposée"}
+        "message": "Pièce d'identité incomplète : CNI recto et verso, ou passeport"}
     relu = User.query.get(cible.id)
     assert relu.trust_level == 1 and relu.cni_verified is False and relu.cni_uploaded is True
 

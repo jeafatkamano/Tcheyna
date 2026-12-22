@@ -28,6 +28,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useAction, useApi } from "../../hooks/useApi";
 import { useGeo } from "../../hooks/useGeo";
 import { formatDate, formatMontant } from "../../lib/format";
+import { CONSEIL_PHOTO, faceManquante, POIDS_MAX_PIECE_MO } from "../../lib/pieces";
 
 /** Tarif de l'abonnement Passeport, aligné sur la grille du serveur. */
 const PRIX_ABONNEMENT = 150_000;
@@ -290,9 +291,12 @@ function OngletDossier({
             Pièces du dossier
           </h3>
           <span className="text-xs" style={{ color: "#475569" }}>
-            JPG, PNG ou PDF — 10 Mo max
+            JPG, PNG ou PDF — {POIDS_MAX_PIECE_MO} Mo max
           </span>
         </div>
+        <p className="m-0 text-xs" style={{ color: "#475569" }}>
+          CNI : une photo du recto et une du verso. {CONSEIL_PHOTO}
+        </p>
 
         <CartePiece
           etat={user?.phone_verified ? "valide" : "manquant"}
@@ -310,6 +314,8 @@ function OngletDossier({
               ? passeport.income_verified
               : PIECES_IDENTITE.includes(doc.type) && Boolean(user?.cni_verified));
           const present = (passeport.documents?.[doc.type] ?? false) || verifiee;
+          // Lot A : une face de CNI seule n'est pas encore en vérification.
+          const manque = verifiee ? null : faceManquante(doc.type, passeport.documents ?? {});
           return (
             <CartePiece
               key={doc.type}
@@ -318,9 +324,8 @@ function OngletDossier({
               detail={
                 verifiee
                   ? "Vérifié — document supprimé après examen"
-                  : present
-                    ? "Envoyé — vérification sous 48 h"
-                    : doc.aide
+                  : (manque ??
+                    (present ? "Envoyé — vérification sous 48 h" : doc.aide))
               }
               action={
                 verifiee ? null : present ? (
@@ -350,8 +355,10 @@ function OngletDossier({
                         const fichier = e.target.files?.[0];
                         e.target.value = "";
                         if (!fichier) return;
-                        const ok = await televersement.executer(doc.type, fichier);
-                        if (ok) await onChangement("Document envoyé — vérification sous 48 h");
+                        const reponse = await televersement.executer(doc.type, fichier);
+                        // Le serveur dit si la vérification démarre ou s'il
+                        // manque une face de la CNI (lot A).
+                        if (reponse) await onChangement(reponse.message);
                       }}
                     />
                     Ajouter

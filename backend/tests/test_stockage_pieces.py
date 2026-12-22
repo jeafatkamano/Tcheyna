@@ -11,6 +11,8 @@ import os
 import pytest
 from PIL import Image
 
+from tests.pieces import image_piece
+
 PDF_MINIMAL = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
                b"2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n"
                b"trailer<</Root 1 0 R>>\n%%EOF\n")
@@ -114,10 +116,10 @@ def test_format_non_accepte_reste_un_400(client, locataire, entetes, supabase):
     pytest.param(PDF_MINIMAL, "releve.pdf", "pdf", id="pdf"),
     # Octets parasites avant l'en-tête, tolérés par les lecteurs PDF.
     pytest.param(b"\r\n\r\n" + PDF_MINIMAL, "releve.pdf", "pdf", id="pdf-prefixe"),
-    pytest.param(image("JPEG"), "cni.jpg", "jpg", id="jpg"),
-    pytest.param(image("JPEG"), "cni.jpeg", "jpeg", id="jpeg"),
-    pytest.param(image("PNG"), "cni.png", "png", id="png"),
-    pytest.param(image("WEBP"), "cni.webp", "webp", id="webp"),
+    pytest.param(image_piece("JPEG"), "cni.jpg", "jpg", id="jpg"),
+    pytest.param(image_piece("JPEG"), "cni.jpeg", "jpeg", id="jpeg"),
+    pytest.param(image_piece("PNG"), "cni.png", "png", id="png"),
+    pytest.param(image_piece("WEBP"), "cni.webp", "webp", id="webp"),
 ])
 def test_vraie_piece_stockee_sans_modification(app, client, locataire, entetes,
                                                octets, nom, ext):
@@ -131,7 +133,7 @@ def test_vraie_piece_stockee_sans_modification(app, client, locataire, entetes,
 
 
 def test_png_nomme_jpg_stocke_avec_son_type_reel(client, locataire, entetes, supabase):
-    reponse = _cni(client, locataire, entetes, image("PNG"), "cni.jpg")
+    reponse = _cni(client, locataire, entetes, image_piece("PNG"), "cni.jpg")
 
     assert reponse.status_code == 200
     assert reponse.get_json()["url"].endswith(".png")
