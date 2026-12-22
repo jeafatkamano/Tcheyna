@@ -635,6 +635,15 @@ class TenantPassport(db.Model):
     tenant = db.relationship("User", back_populates="passport")
 
     @property
+    def identite_complete(self):
+        """Pièce d'identité examinable : CNI recto et verso, ou passeport (lot A).
+
+        Une CNI à une seule face n'entre pas en file de vérification : elle ne
+        pourrait qu'être refusée.
+        """
+        return bool((self.cni_recto_url and self.cni_verso_url) or self.passport_url)
+
+    @property
     def quartiers_list(self):
         return [q.strip() for q in (self.quartiers_souhaites or "").split(",") if q.strip()]
 
@@ -644,7 +653,7 @@ class TenantPassport(db.Model):
         if self.tenant and self.tenant.phone_verified:  score += 15
         # Une pièce validée est supprimée à la décision (lot 1.5) : le dépôt
         # reste compté grâce à `docs_uploaded` et `income_verified`.
-        if self.cni_recto_url or self.passport_url or self.docs_uploaded:  score += 15
+        if self.identite_complete or self.docs_uploaded:  score += 15
         if self.tenant and self.tenant.cni_verified:    score += 15
         if self.income_doc_url or self.income_verified: score += 10
         if self.income_verified:                        score += 15

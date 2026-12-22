@@ -214,7 +214,8 @@ def test_badge_pose_et_retire_par_la_decision_admin(client, fabrique, admin, ent
     # venir, voir la PR) : la pièce est posée directement, pour prouver que
     # le badge suit la décision de l'administrateur et elle seule.
     user = _verifie(fabrique, "landlord", cni_uploaded=True, cni_verified=False)
-    fabrique.passeport(user, cni_recto_url="/uploads/cni-bailleur.png", docs_uploaded=True)
+    fabrique.passeport(user, cni_recto_url="/uploads/cni-bailleur.png",
+                       cni_verso_url="/uploads/cni-bailleur-verso.png", docs_uploaded=True)
     assert client.get(f"/api/users/{user.id}").get_json()["proprietaire_verifie"] is False
 
     reponse = client.put(f"/api/admin/verify-cni/{user.id}", headers=entetes(admin),
@@ -223,7 +224,8 @@ def test_badge_pose_et_retire_par_la_decision_admin(client, fabrique, admin, ent
     assert client.get(f"/api/users/{user.id}").get_json()["proprietaire_verifie"] is True
 
     refuse = _verifie(fabrique, "agency", phone="+224621000779", cni_uploaded=True)
-    fabrique.passeport(refuse, cni_recto_url="/uploads/cni-agence.png", docs_uploaded=True)
+    fabrique.passeport(refuse, cni_recto_url="/uploads/cni-agence.png",
+                       cni_verso_url="/uploads/cni-agence-verso.png", docs_uploaded=True)
     client.put(f"/api/admin/verify-cni/{refuse.id}", headers=entetes(admin),
                json={"approuve": False, "motif": "Photo illisible"})
     assert client.get(f"/api/users/{refuse.id}").get_json()["proprietaire_verifie"] is False

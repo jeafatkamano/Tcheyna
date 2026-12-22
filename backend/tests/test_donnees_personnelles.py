@@ -16,6 +16,7 @@ from app.models import (
 )
 from app.services import donnees_personnelles as dp
 from tests.conftest import MOT_DE_PASSE, SUPABASE_URL_TEST
+from tests.pieces import fichier_piece
 
 OBJETS = f"{SUPABASE_URL_TEST}/storage/v1/object/"
 PRIVE = f"{OBJETS}tcheyna-documents/"
@@ -139,6 +140,8 @@ def test_changement_de_statut_journalise(client, admin, locataire, entetes):
 def test_panne_du_stockage_la_suppression_est_reprise(client, app, fabrique, admin, entetes,
                                                       supabase, reseau):
     candidat = _candidat(fabrique, cni_recto_url="supabase://documents/recto.png")
+    candidat.passport.cni_recto_url = None
+    candidat.passport.passport_url = "supabase://documents/recto.png"
     reseau.repondre("DELETE", OBJETS, exception=requests.ConnectionError("injoignable"))
 
     reponse = client.put(f"/api/admin/verify-cni/{candidat.id}", headers=entetes(admin),
@@ -146,7 +149,7 @@ def test_panne_du_stockage_la_suppression_est_reprise(client, app, fabrique, adm
 
     # La décision n'attend pas le stockage ; le fichier reste désigné.
     assert reponse.status_code == 200
-    assert candidat.passport.cni_recto_url is None
+    assert candidat.passport.passport_url is None
     [attente] = FichierASupprimer.query.all()
     assert (attente.reference, attente.origine, attente.tentatives) == (
         "supabase://documents/recto.png", "decision_identite", 1)
@@ -196,9 +199,9 @@ def test_retrait_d_une_piece_par_le_locataire_passe_par_la_file(client, fabrique
     assert FichierASupprimer.query.one().origine == "retrait_piece"
 
 
-def test_depot_d_une_piece_date_le_depot(client, locataire, entetes, fichier_image):
+def test_depot_d_une_piece_date_le_depot(client, locataire, entetes):
     reponse = client.post("/api/passport/upload/cni_recto", headers=entetes(locataire),
-                          data={"file": fichier_image("cni.png")},
+                          data={"file": fichier_piece("cni.png")},
                           content_type="multipart/form-data")
 
     assert reponse.status_code == 200

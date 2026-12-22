@@ -14,7 +14,7 @@ from app.routes import current_user_required, role_required
 from app.schemas import erreur_champ, valider_corps
 from app.schemas.passport import Criteres, MajPasseport
 from app.services import donnees_personnelles as dp
-from app.services import stockage
+from app.services import qualite_piece, stockage
 from app.services.acces import passeport_pour
 
 passport_bp = Blueprint("passport", __name__)
@@ -60,6 +60,17 @@ def get_passport(current_user):
     }), 200
 
 
+def _piece_manquante(user, passport):
+    """Face de CNI qui manque pour lancer la vérification, ou None."""
+    if user.cni_verified or passport.identite_complete:
+        return None
+    if passport.cni_recto_url:
+        return "Ajoutez le verso de votre CNI pour lancer la vérification"
+    if passport.cni_verso_url:
+        return "Ajoutez le recto de votre CNI pour lancer la vérification"
+    return None
+
+
 def _etapes_verification(user, passport):
     """Liste ce qui est acquis et ce qu'il reste à faire, dans l'ordre du parcours."""
     return [
@@ -71,7 +82,11 @@ def _etapes_verification(user, passport):
         {
             "niveau": 2, "titre": "Pièce d'identité (CNI) validée",
             "fait": bool(user.cni_verified),
-            "en_attente": bool(user.cni_uploaded and not user.cni_verified),
+            # Une face seule n'est pas en file, même pour un dossier antérieur
+            # au lot A dont le drapeau `cni_uploaded` est resté posé.
+            "en_attente": bool(user.cni_uploaded and not user.cni_verified
+                               and passport.identite_complete),
+            "detail": _piece_manquante(user, passport),
             "action": "televerser_cni",
         },
         {
@@ -174,12 +189,18 @@ def upload_document(current_user, doc_type):
     ancien = getattr(passport, DOC_TYPES[doc_type])
 
     try:
+        # Photo illisible (floue, sombre, trop petite) refusée dès l'envoi :
+        # elle n'aurait pu qu'être refusée à l'examen, 48 h plus tard (lot A).
         url = stockage.televerser(request.files["file"], "documents",
-                                  f"{doc_type}-{current_user.id}", stockage.DOCUMENTS)
+                                  f"{doc_type}-{current_user.id}", stockage.DOCUMENTS,
+                                  controle=qualite_piece.controler)
     except stockage.ErreurStockage as exc:
         # 422 pour un contenu qui ne correspond pas à son type (faux PDF,
-        # image tronquée), 400 pour un format ou un poids refusé.
-        return jsonify({"error": str(exc), "details": []}), exc.statut
+        # image tronquée) ou une photo illisible, 400 pour un format ou un
+        # poids refusé.
+        details = ([{"champ": "file", "code": exc.code, "message": str(exc)}]
+                   if isinstance(exc, qualite_piece.PhotoIllisible) else [])
+        return jsonify({"error": str(exc), "details": details}), exc.statut
 
     setattr(passport, DOC_TYPES[doc_type], url)
     # Suppression planifiée : une panne du stockage ne laisse pas l'ancienne
@@ -189,7 +210,8 @@ def upload_document(current_user, doc_type):
     # Un nouveau document annule la validation précédente : l'admin doit revoir.
     # La date de dépôt fait courir la durée de conservation sans décision (D5).
     if doc_type in ("cni_recto", "cni_verso", "passport"):
-        passport.docs_uploaded = bool(passport.cni_recto_url or passport.passport_url)
+        # En file de vérification seulement une fois la pièce complète (lot A).
+        passport.docs_uploaded = passport.identite_complete
         current_user.cni_uploaded = passport.docs_uploaded
         current_user.cni_verified = False
         passport.identite_deposee_le = datetime.utcnow()
@@ -203,8 +225,10 @@ def upload_document(current_user, doc_type):
     db.session.commit()
     dp.executer_suppressions(a_supprimer)
 
+    manque = _piece_manquante(current_user, passport) if doc_type != "income" else None
     return jsonify({
-        "message": "Document téléversé. Il sera vérifié sous 48 h.",
+        "message": (f"Document reçu. {manque}." if manque
+                    else "Document téléversé. Il sera vérifié sous 48 h."),
         "url": url,
         "score": passport.score,
         "trust_level": current_user.trust_level,
@@ -225,7 +249,8 @@ def supprimer_document(current_user, doc_type):
     a_supprimer = dp.planifier_suppression([ancien], "retrait_piece")
 
     if doc_type in ("cni_recto", "cni_verso", "passport"):
-        passport.docs_uploaded = bool(passport.cni_recto_url or passport.passport_url)
+        # En file de vérification seulement une fois la pièce complète (lot A).
+        passport.docs_uploaded = passport.identite_complete
         current_user.cni_uploaded = passport.docs_uploaded
         current_user.cni_verified = False
         if not (passport.cni_recto_url or passport.cni_verso_url or passport.passport_url):
