@@ -31,10 +31,14 @@ export function EnTetePage({ titre, gauche, droite, children, arrondi = false, c
     <header
       className="px-5 text-white"
       style={{
-        background: "#1E3A5F",
+        // Refonte : bleu nuit en dégradé, coins du bas arrondis et ombre portée.
+        // Le fond reste collé en haut : les icônes de la barre d'état sont
+        // claires (capacitor.config.ts) et doivent rester sur du sombre.
+        background: "var(--degrade-nuit)",
         paddingTop: "calc(var(--inset-haut) + 16px)",
-        paddingBottom: 18 + chevauchement,
+        paddingBottom: 20 + chevauchement,
         borderRadius: arrondi ? "0 0 28px 28px" : undefined,
+        boxShadow: arrondi ? "0 16px 32px rgba(15,32,64,0.22)" : undefined,
       }}
     >
       {ligne && (
@@ -64,14 +68,14 @@ export function BoutonNotifications() {
     <Link
       to="/notifications"
       aria-label={`Notifications${notifsNonLues ? ` (${notifsNonLues} non lues)` : ""}`}
-      className="relative w-11 h-11 shrink-0 rounded-[14px] flex items-center justify-center text-white"
-      style={{ background: "rgba(255,255,255,0.1)" }}
+      className="appui relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center bg-white"
+      style={{ color: "#EA580C" }}
     >
       <Bell size={20} aria-hidden="true" />
       {notifsNonLues > 0 && (
         <span
           className="absolute rounded-full"
-          style={{ top: 8, right: 9, width: 9, height: 9, background: "#F97316", border: "2px solid #1E3A5F" }}
+          style={{ top: 9, right: 10, width: 9, height: 9, background: "#EA580C", border: "2px solid #ffffff" }}
           aria-hidden="true"
         />
       )}
@@ -82,10 +86,14 @@ export function BoutonNotifications() {
 /** Avatar de l'utilisateur : ouvre le menu latéral (favoris, paiements, déconnexion). */
 export function BoutonMenuAvatar({ nom, url }: { nom?: string | null; url?: string | null }) {
   const { ouvrirMenu } = useCoque();
-  const avatar = <Avatar nom={nom} url={url} taille={48} forme="rond" fond="#F97316" />;
+  const avatar = (
+    <span className="block rounded-full" style={{ boxShadow: "0 0 0 2px rgba(255,255,255,0.3)" }}>
+      <Avatar nom={nom} url={url} taille={44} forme="rond" fond="#F97316" />
+    </span>
+  );
   if (!ouvrirMenu) return avatar;
   return (
-    <button type="button" onClick={ouvrirMenu} aria-label="Ouvrir le menu" className="shrink-0 rounded-full">
+    <button type="button" onClick={ouvrirMenu} aria-label="Ouvrir le menu" className="appui shrink-0 rounded-full">
       {avatar}
     </button>
   );

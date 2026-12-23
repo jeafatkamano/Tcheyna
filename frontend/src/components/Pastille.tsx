@@ -18,14 +18,22 @@ export function Pastille({ children, actif = false, onClick, forme = "pilule" }:
     forme === "etiquette"
       ? { padding: "8px 12px", borderRadius: 12, background: "#ffffff", color: "#1E3A5F", fontWeight: 600 }
       : actif
-        ? { padding: "8px 12px", borderRadius: 999, background: "#1E3A5F", color: "#ffffff", fontWeight: 700 }
+        ? // Refonte : choix actif en orange pâle bordé d'orange (maquette Recherche).
+          {
+            padding: "8px 14px",
+            borderRadius: 999,
+            background: "var(--orange-pale)",
+            color: "#C2410C",
+            fontWeight: 700,
+            border: "1px solid #EA580C",
+          }
         : {
-            padding: "8px 12px",
+            padding: "8px 14px",
             borderRadius: 999,
             background: "#ffffff",
-            color: "#1E3A5F",
+            color: "#334155",
             fontWeight: 600,
-            border: "1px solid #CBD5E1",
+            border: "1px solid #E2E8F0",
           };
   const classe = "shrink-0 whitespace-nowrap inline-flex items-center gap-1.5";
 
@@ -42,7 +50,7 @@ export function Pastille({ children, actif = false, onClick, forme = "pilule" }:
       type="button"
       onClick={onClick}
       aria-pressed={actif}
-      className={`${classe} relative after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-['']`}
+      className={`${classe} appui relative after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-['']`}
       style={{ ...style, fontSize: 13 }}
     >
       {children}

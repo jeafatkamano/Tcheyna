@@ -232,6 +232,15 @@ describe("ListingCard", () => {
     expect(c.textContent).not.toContain("85 m²");
   });
 
+  it("carte compacte en grille : toute la largeur de sa colonne, prix posé sur la photo", () => {
+    const c = rendre(<ListingCard listing={annonce()} compacte grille onToggleFavori={vi.fn()} />);
+    const carte = c.firstElementChild as HTMLElement;
+    expect(carte.className).toContain("w-full");
+    expect(carte.className).not.toContain("w-[220px]");
+    expect(c.textContent).toMatch(/GNF\s?\/mois/);
+    expect(c.querySelector('button[aria-pressed="false"]')?.getAttribute("aria-label")).toBe("Ajouter aux favoris");
+  });
+
   it("vente : « À vendre », pas de /mois", () => {
     const c = rendre(<ListingCard listing={annonce({ est_vente: true, score_compatibilite: undefined })} />);
     expect(c.textContent).toContain("À vendre");
@@ -272,6 +281,23 @@ describe("Layout", () => {
     });
     expect(conteneur.querySelector('button[aria-label="Fermer le menu"]')).toBeNull();
     expect(fermerDernier()).toBe(false);
+  });
+
+  it("navigation du bas : l'action principale au centre, en rond orange, nommée pour les lecteurs d'écran", async () => {
+    await ouvrirLayout(true);
+    const liens = [...conteneur.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Navigation principale"] a')];
+    expect(liens.map((a) => a.getAttribute("href"))).toEqual([
+      "/tenant/dashboard",
+      "/tenant/matches",
+      "/tenant/listings",
+      "/messages",
+      "/tenant/profile",
+    ]);
+    const central = liens[2];
+    expect(central.getAttribute("aria-label")).toBe("Annonces");
+    expect(central.className).toContain("bouton-action");
+    expect(liens[0].getAttribute("aria-current")).toBe("page");
+    expect(liens[0].textContent).toContain("Accueil");
   });
 
   it("barre haute affichée par défaut, masquée quand la page a son propre en-tête", async () => {
