@@ -8,6 +8,7 @@
  */
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { favorisAPI, listingsAPI, type FiltresAnnonces, type Listing } from "../../api";
 import { BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
@@ -48,6 +49,9 @@ const STYLE_CHAMP = { background: "white", border: "1.5px solid #CBD5E1", fontSi
 
 export function ListingsPage() {
   const geo = useGeo("Guinée", "Conakry");
+  // Raccourcis « Type de bien » de l'accueil : /tenant/listings?type=studio.
+  const [parametres, setParametres] = useSearchParams();
+  const typeDemande = parametres.get("type") || undefined;
 
   const [recherche, setRecherche] = useState("");
   const [filtresOuverts, setFiltresOuverts] = useState(false);
@@ -56,9 +60,28 @@ export function ListingsPage() {
     transaction: "location",
     tri: "match",
     per_page: 20,
+    type: typeDemande,
   });
   // Brouillon : les filtres du panneau ne s'appliquent qu'à sa validation.
   const [brouillon, setBrouillon] = useState<FiltresAnnonces>(filtres);
+
+  // L'URL change sans démonter la page (onglet « Annonces » touché depuis
+  // ?type=studio, par exemple) : le filtre suit. État dérivé pendant le rendu,
+  // sans effet ni rendu intermédiaire faux.
+  const [typeVu, setTypeVu] = useState(typeDemande);
+  if (typeVu !== typeDemande) {
+    setTypeVu(typeDemande);
+    setFiltres((f) => ({ ...f, type: typeDemande }));
+  }
+
+  /** Retire ?type= de l'URL quand le filtre de type n'est plus celui demandé. */
+  function oublierTypeDemande(type: string | undefined) {
+    if (!typeDemande || type === typeDemande) return;
+    const suite = new URLSearchParams(parametres);
+    suite.delete("type");
+    setTypeVu(undefined);
+    setParametres(suite, { replace: true });
+  }
 
   const annonces = useApi(
     () => listingsAPI.rechercher({ ...filtres, q: recherche.trim() || undefined }),
@@ -85,6 +108,7 @@ export function ListingsPage() {
   function appliquer() {
     setFiltres(brouillon);
     setFiltresOuverts(false);
+    oublierTypeDemande(brouillon.type);
   }
 
   function reinitialiser() {
@@ -97,6 +121,7 @@ export function ListingsPage() {
     setBrouillon(neutre);
     setFiltres(neutre);
     setFiltresOuverts(false);
+    oublierTypeDemande(undefined);
   }
 
   function changerTransaction(transaction: "location" | "vente") {
@@ -154,8 +179,7 @@ export function ListingsPage() {
               setBrouillon(filtres);
               setFiltresOuverts(true);
             }}
-            className="relative w-12 h-12 shrink-0 rounded-[14px] flex items-center justify-center text-white"
-            style={{ background: "#F97316" }}
+            className="bouton-action appui relative w-12 h-12 shrink-0 rounded-[14px] flex items-center justify-center"
             aria-label={nbFiltresActifs ? `Filtres (${nbFiltresActifs} actifs)` : "Filtres"}
           >
             <SlidersHorizontal size={20} aria-hidden="true" />
@@ -254,8 +278,13 @@ export function ListingsPage() {
             action={nbFiltresActifs ? { label: "Réinitialiser les filtres", onClick: reinitialiser } : undefined}
           />
         ) : (
-          annonces.data.listings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} onToggleFavori={basculerFavori} />
+          annonces.data.listings.map((listing, i) => (
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+              onToggleFavori={basculerFavori}
+              delaiEntree={Math.min(i, 6) * 50}
+            />
           ))
         )}
       </div>
@@ -278,8 +307,7 @@ export function ListingsPage() {
               <button
                 type="button"
                 onClick={appliquer}
-                className="flex-[2] h-14 rounded-2xl font-bold text-white"
-                style={{ background: "#F97316" }}
+                className="bouton-action appui flex-[2] h-14 rounded-2xl font-bold"
               >
                 Voir les résultats
               </button>
@@ -414,10 +442,10 @@ export function ListingsPage() {
             >
               <span
                 className="relative w-12 h-6 rounded-full transition-colors"
-                style={{ background: brouillon.certified_only ? "#F97316" : "#CBD5E1" }}
+                style={{ background: brouillon.certified_only ? "#EA580C" : "#CBD5E1" }}
               >
                 <span
-                  className="absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform"
+                  className="absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
                   style={{ transform: brouillon.certified_only ? "translateX(26px)" : "translateX(4px)" }}
                 />
               </span>

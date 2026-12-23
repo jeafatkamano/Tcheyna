@@ -8,8 +8,8 @@
  * Sans passerelle configurée, le paiement est enregistré « en attente » au
  * lieu d'échouer — le parcours reste parcourable de bout en bout.
  */
-import { CheckCircle, ExternalLink, Smartphone, X } from "lucide-react";
-import { useState } from "react";
+import { Check, CheckCircle, ExternalLink, Smartphone, X } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
 
 import { paiementsAPI, type TypePaiementPayable } from "../api";
 import { useAction } from "../hooks/useApi";
@@ -17,11 +17,12 @@ import { formatMontant } from "../lib/format";
 import { MessageErreur } from "./Etats";
 
 /** Opérateurs réellement utilisés à Conakry, dans l'ordre de leur part de marché. */
+// `sigle` et `encre` : pastille de l'opérateur, texte lisible sur sa couleur.
 const METHODES = [
-  { valeur: "orange_money", label: "Orange Money", couleur: "#FF6600" },
-  { valeur: "mtn_momo", label: "MTN MoMo", couleur: "#FFCC00" },
-  { valeur: "wave", label: "Wave", couleur: "#1DC3F0" },
-  { valeur: "moov", label: "Moov Money", couleur: "#0066B3" },
+  { valeur: "orange_money", label: "Orange Money", couleur: "#FF6600", sigle: "OM", encre: "#000000" },
+  { valeur: "mtn_momo", label: "MTN MoMo", couleur: "#FFCC00", sigle: "MTN", encre: "#1E293B" },
+  { valeur: "wave", label: "Wave", couleur: "#1DC3F0", sigle: "W", encre: "#0F2040" },
+  { valeur: "moov", label: "Moov Money", couleur: "#0066B3", sigle: "M", encre: "#FFFFFF" },
 ] as const;
 
 interface Props {
@@ -53,6 +54,17 @@ export function ModalePaiement({
 
   const paiement = useAction(paiementsAPI.initier);
 
+  /** Groupe radio : les flèches changent d'opérateur, comme un groupe natif. */
+  function surTouche(e: KeyboardEvent<HTMLDivElement>) {
+    const sens = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 0;
+    if (!sens) return;
+    e.preventDefault();
+    const i = METHODES.findIndex((m) => m.valeur === methode);
+    const suivante = (i + sens + METHODES.length) % METHODES.length;
+    setMethode(METHODES[suivante].valeur);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[suivante]?.focus();
+  }
+
   async function payer() {
     const reponse = await paiement.executer({
       type_paiement: type,
@@ -77,7 +89,9 @@ export function ModalePaiement({
     return (
       <Coquille onFerme={onFerme}>
         <div className="flex flex-col items-center text-center gap-3 py-4">
-          <CheckCircle size={44} style={{ color: "#F59E0B" }} />
+          <span className="motion-safe:animate-pop">
+            <CheckCircle size={48} style={{ color: "#F59E0B" }} aria-hidden="true" />
+          </span>
           <h3 className="font-bold text-lg" style={{ color: "#1E293B" }}>
             Paiement enregistré
           </h3>
@@ -88,8 +102,8 @@ export function ModalePaiement({
           </p>
           <button
             onClick={onFerme}
-            className="w-full mt-2 py-3.5 rounded-2xl font-semibold text-white"
-            style={{ background: "#1E3A5F" }}
+            className="appui w-full mt-2 h-14 rounded-[18px] font-bold text-white"
+            style={{ background: "#0F2040" }}
           >
             Compris
           </button>
@@ -100,46 +114,72 @@ export function ModalePaiement({
 
   return (
     <Coquille onFerme={onFerme}>
-      <h3 className="font-bold text-lg mb-1" style={{ color: "#1E3A5F" }}>
-        {titre}
-      </h3>
-      <p className="text-sm text-gray-500 mb-5 leading-relaxed">{description}</p>
-
-      <div
-        className="rounded-2xl p-4 mb-5 text-center"
-        style={{ background: "#FFF7ED", border: "1.5px solid #FED7AA" }}
-      >
-        <p className="text-xs mb-1" style={{ color: "#9A3412" }}>
-          Montant à régler
-        </p>
-        <p className="font-bold" style={{ color: "#7C2D12", fontSize: "26px" }}>
-          {formatMontant(montant, devise)}
-        </p>
+      {/* Récapitulatif : ce que l'on paie, ce que ça débloque, le total */}
+      <div className="rounded-[22px] bg-white overflow-hidden mb-5" style={{ boxShadow: "var(--ombre-douce)", border: "1px solid #F1F5F9" }}>
+        <div style={{ padding: "16px 16px 14px" }}>
+          <h3 className="m-0 font-bold" style={{ fontSize: 17, color: "#1E293B" }}>
+            {titre}
+          </h3>
+          <p className="m-0 mt-1.5 text-sm leading-relaxed" style={{ color: "#475569" }}>
+            {description}
+          </p>
+        </div>
+        <div
+          className="flex items-center justify-between gap-3"
+          style={{ padding: "14px 16px", background: "#FAFBFD", borderTop: "1px solid #F1F5F9" }}
+        >
+          <span className="text-sm font-bold" style={{ color: "#1E293B" }}>
+            Montant à régler
+          </span>
+          <span className="font-extrabold" style={{ color: "#C2410C", fontSize: 20 }}>
+            {formatMontant(montant, devise)}
+          </span>
+        </div>
       </div>
 
-      <p className="text-sm font-semibold mb-2.5" style={{ color: "#334155" }}>
+      <p id="moyen-paiement" className="m-0 text-sm font-semibold mb-2.5" style={{ color: "#334155" }}>
         Moyen de paiement
       </p>
-      <div className="grid grid-cols-2 gap-2 mb-5">
+      <div
+        role="radiogroup"
+        aria-labelledby="moyen-paiement"
+        onKeyDown={surTouche}
+        className="grid grid-cols-2 gap-3 mb-5"
+      >
         {METHODES.map((m) => {
           const actif = methode === m.valeur;
           return (
             <button
               key={m.valeur}
               type="button"
+              role="radio"
+              aria-checked={actif}
+              tabIndex={actif ? 0 : -1}
               onClick={() => setMethode(m.valeur)}
-              className="flex items-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold transition-colors"
+              className="appui relative h-16 flex items-center gap-2.5 px-3 rounded-2xl text-sm font-bold transition-colors"
               style={{
-                background: actif ? "#FFF7ED" : "#F8FAFC",
-                border: `1.5px solid ${actif ? "#F97316" : "#E2E8F0"}`,
-                color: actif ? "#9A3412" : "#64748B",
+                background: actif ? "#FFF7ED" : "#FFFFFF",
+                border: `2px solid ${actif ? "#EA580C" : "#E2E8F0"}`,
+                color: "#1E293B",
               }}
             >
               <span
-                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                style={{ background: m.couleur }}
-              />
-              {m.label}
+                className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 font-extrabold"
+                style={{ background: m.couleur, color: m.encre, fontSize: 10 }}
+                aria-hidden="true"
+              >
+                {m.sigle}
+              </span>
+              <span className="text-left leading-tight">{m.label}</span>
+              {actif && (
+                <span
+                  className="absolute -top-2 -right-2 w-[22px] h-[22px] rounded-full flex items-center justify-center motion-safe:animate-pop"
+                  style={{ background: "#EA580C", border: "3px solid #FFFFFF" }}
+                  aria-hidden="true"
+                >
+                  <Check size={10} strokeWidth={4} color="#FFFFFF" />
+                </span>
+              )}
             </button>
           );
         })}
@@ -150,40 +190,50 @@ export function ModalePaiement({
       <button
         onClick={payer}
         disabled={paiement.enCours}
-        className="w-full mt-3 py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
-        style={{ background: "#F97316", fontSize: "16px" }}
+        className="bouton-action appui w-full mt-3 h-14 rounded-[18px] font-bold flex items-center justify-center gap-2"
+        style={{ fontSize: 16 }}
       >
         {paiement.enCours ? (
           "Ouverture du paiement…"
         ) : (
           <>
-            <Smartphone size={18} />
+            <Smartphone size={18} aria-hidden="true" />
             Payer {formatMontant(montant, devise)}
-            <ExternalLink size={15} />
+            <ExternalLink size={15} aria-hidden="true" />
           </>
         )}
       </button>
 
-      <p className="text-xs text-center text-gray-400 mt-3 leading-relaxed">
-        Vous serez redirigé vers votre opérateur pour valider. Un reçu numérique
-        sera disponible pour vous et pour l'autre partie.
+      <p className="text-xs text-center mt-3 leading-relaxed" style={{ color: "#64748B" }}>
+        Vous serez redirigé vers votre opérateur pour valider avec votre code secret. Un reçu numérique sera
+        disponible pour vous et pour l'autre partie.
       </p>
     </Coquille>
   );
 }
 
+/** Feuille qui monte du bas (courbe « tiroir » iOS), voile qui apparaît en fondu. */
 function Coquille({ children, onFerme }: { children: React.ReactNode; onFerme: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end">
-      <div className="absolute inset-0 bg-black/50" onClick={onFerme} />
+      <div className="absolute inset-0 motion-safe:animate-fondu" style={{ background: "rgba(15,32,64,0.5)" }} onClick={onFerme} />
       <div
-        className="relative w-full rounded-t-3xl p-6"
-        style={{ background: "white", maxHeight: "90vh", overflowY: "auto", paddingBottom: "calc(1.5rem + var(--inset-bas))" }}
+        className="relative w-full motion-safe:animate-feuille"
+        style={{
+          background: "white",
+          borderRadius: "30px 30px 0 0",
+          padding: "12px 22px 24px",
+          maxHeight: "90vh",
+          overflowY: "auto",
+          paddingBottom: "calc(24px + var(--inset-bas))",
+          boxShadow: "0 -12px 40px rgba(15,32,64,0.2)",
+        }}
       >
+        <div className="w-10 h-[5px] rounded-full mx-auto mb-5" style={{ background: "#E2E8F0" }} aria-hidden="true" />
         <button
           onClick={onFerme}
-          className="absolute top-4 right-4 p-1.5 rounded-lg"
-          style={{ color: "#94A3B8" }}
+          className="appui absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-full"
+          style={{ color: "#64748B" }}
           aria-label="Fermer"
         >
           <X size={20} />
@@ -212,11 +262,8 @@ export function BoutonPaiement({
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
-      style={{
-        background: principal ? "#F97316" : "#FFF7ED",
-        color: principal ? "white" : "#9A3412",
-      }}
+      className={`${principal ? "bouton-action" : ""} appui w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold`}
+      style={principal ? undefined : { background: "#FFF7ED", color: "#9A3412" }}
     >
       <Smartphone size={15} />
       {label}
