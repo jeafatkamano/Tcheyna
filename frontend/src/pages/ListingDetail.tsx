@@ -320,7 +320,7 @@ export function ListingDetail() {
             <button
               type="button"
               onClick={() => setIndexPhoto((i) => (i === photos.length - 1 ? 0 : i + 1))}
-              aria-label="Photo suivante"
+              aria-label={`+${enPlus} : photo suivante`}
               className="appui w-12 h-12 rounded-[14px] flex items-center justify-center text-white font-bold"
               style={{ background: "rgba(15,32,64,0.6)", border: "1px solid rgba(255,255,255,0.3)", fontSize: 13 }}
             >

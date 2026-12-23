@@ -39,9 +39,9 @@
 
   /* Refonte « photos en grand » (maquette validée le 23/12/2026).
      Boutons d'action : dégradé orange foncé. Le blanc sur l'orange vif
-     #F97316 ne fait que 2,8:1 ; sur #EA580C → #C2410C il passe 3,6 à 5,2:1,
-     lisible au soleil sur un écran d'entrée de gamme. */
-  --degrade-action: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
+     #F97316 ne fait que 2,8:1 ; sur #CC470D → #B23A0B il dépasse 4,6:1 en
+     tout point du bouton, lisible au soleil sur un écran d'entrée de gamme. */
+  --degrade-action: linear-gradient(180deg, #cc470d 0%, #b23a0b 100%);
   --ombre-action: 0 12px 26px rgba(234, 88, 12, 0.38);
   --degrade-nuit: radial-gradient(120% 90% at 100% 0%, #2a4a74 0%, #15294a 45%, #0f2040 100%);
   --ombre-douce: 0 10px 24px rgba(15, 32, 64, 0.08);
@@ -66,7 +66,9 @@
   --animate-apparition: apparition 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-halo: halo 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
   /* Refonte : entrées en cascade (délai posé par la page), photo qui se
-     pose, carte qui sort d'un flou, feuille qui monte, petite confirmation. */
+     pose, carte qui monte de plus loin, feuille qui monte, petite
+     confirmation. La photo dure 1,4 s : un dézoom lent, sans bloquer quoi
+     que ce soit ; tout le reste reste sous 600 ms. */
   --animate-monte: monte 520ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   --animate-photo: photo 1400ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   --animate-flou: flou 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
@@ -105,7 +107,6 @@
     from {
       opacity: 0;
       transform: translate3d(0, 28px, 0);
-      filter: blur(6px);
     }
   }
 

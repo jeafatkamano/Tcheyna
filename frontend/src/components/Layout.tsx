@@ -282,17 +282,28 @@ export function Layout() {
               const badge = item.compteur === "messages" ? messagesNonLus : 0;
               if ("central" in item && item.central) {
                 return (
-                  <div key={item.path} className="flex-1 flex justify-center">
+                  <div key={item.path} className="flex-1 flex flex-col items-center">
                     <Link
                       to={item.path}
                       viewTransition={transitionPage()}
                       aria-current={actif ? "page" : undefined}
                       aria-label={item.label}
                       className="bouton-action appui w-[60px] h-[60px] -mt-8 rounded-full flex items-center justify-center"
-                      style={{ border: "5px solid #F0F4FA" }}
+                      // Actif : anneau bleu nuit autour du rond orange, en plus du point.
+                      style={{
+                        border: "5px solid #F0F4FA",
+                        outline: actif ? "2px solid #0F2040" : "none",
+                        outlineOffset: -1,
+                      }}
                     >
                       <item.icon size={24} strokeWidth={2.5} aria-hidden="true" />
                     </Link>
+                    <span
+                      className="w-[5px] h-[5px] mt-1 rounded-full transition-opacity"
+                      style={{ background: "#0F2040", opacity: actif ? 1 : 0 }}
+                      data-point-actif={actif ? "oui" : "non"}
+                      aria-hidden="true"
+                    />
                   </div>
                 );
               }
@@ -315,7 +326,7 @@ export function Layout() {
                   {badge > 0 && (
                     <span
                       className="absolute min-w-4 h-4 px-1 rounded-full text-white flex items-center justify-center font-extrabold"
-                      style={{ top: 10, left: "50%", marginLeft: 4, background: "#EA580C", fontSize: 10 }}
+                      style={{ top: 10, left: "50%", marginLeft: 4, background: "#C2410C", fontSize: 10 }}
                     >
                       {badge > 9 ? "9+" : badge}
                       <span className="sr-only"> non lus</span>

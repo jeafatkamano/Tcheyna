@@ -298,6 +298,10 @@ describe("Layout", () => {
     expect(central.className).toContain("bouton-action");
     expect(liens[0].getAttribute("aria-current")).toBe("page");
     expect(liens[0].textContent).toContain("Accueil");
+    // Bouton central inactif ici : ni anneau ni point.
+    expect(central.hasAttribute("aria-current")).toBe(false);
+    expect(central.style.outlineStyle).toBe("none");
+    expect(central.parentElement?.querySelector("[data-point-actif]")?.getAttribute("data-point-actif")).toBe("non");
   });
 
   it("barre haute affichée par défaut, masquée quand la page a son propre en-tête", async () => {

@@ -32,8 +32,8 @@ export function EnTetePage({ titre, gauche, droite, children, arrondi = false, c
       className="px-5 text-white"
       style={{
         // Refonte : bleu nuit en dégradé, coins du bas arrondis et ombre portée.
-        // Le fond reste collé en haut : les icônes de la barre d'état sont
-        // claires (capacitor.config.ts) et doivent rester sur du sombre.
+        // Le fond part du haut de l'écran, sous la barre d'état : ses icônes
+        // sont claires (capacitor.config.ts) et doivent rester sur du sombre.
         background: "var(--degrade-nuit)",
         paddingTop: "calc(var(--inset-haut) + 16px)",
         paddingBottom: 20 + chevauchement,

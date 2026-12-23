@@ -50,7 +50,7 @@ const STYLE_CHAMP = { background: "white", border: "1.5px solid #CBD5E1", fontSi
 export function ListingsPage() {
   const geo = useGeo("Guinée", "Conakry");
   // Raccourcis « Type de bien » de l'accueil : /tenant/listings?type=studio.
-  const [parametres] = useSearchParams();
+  const [parametres, setParametres] = useSearchParams();
   const typeDemande = parametres.get("type") || undefined;
 
   const [recherche, setRecherche] = useState("");
@@ -64,6 +64,24 @@ export function ListingsPage() {
   });
   // Brouillon : les filtres du panneau ne s'appliquent qu'à sa validation.
   const [brouillon, setBrouillon] = useState<FiltresAnnonces>(filtres);
+
+  // L'URL change sans démonter la page (onglet « Annonces » touché depuis
+  // ?type=studio, par exemple) : le filtre suit. État dérivé pendant le rendu,
+  // sans effet ni rendu intermédiaire faux.
+  const [typeVu, setTypeVu] = useState(typeDemande);
+  if (typeVu !== typeDemande) {
+    setTypeVu(typeDemande);
+    setFiltres((f) => ({ ...f, type: typeDemande }));
+  }
+
+  /** Retire ?type= de l'URL quand le filtre de type n'est plus celui demandé. */
+  function oublierTypeDemande(type: string | undefined) {
+    if (!typeDemande || type === typeDemande) return;
+    const suite = new URLSearchParams(parametres);
+    suite.delete("type");
+    setTypeVu(undefined);
+    setParametres(suite, { replace: true });
+  }
 
   const annonces = useApi(
     () => listingsAPI.rechercher({ ...filtres, q: recherche.trim() || undefined }),
@@ -90,6 +108,7 @@ export function ListingsPage() {
   function appliquer() {
     setFiltres(brouillon);
     setFiltresOuverts(false);
+    oublierTypeDemande(brouillon.type);
   }
 
   function reinitialiser() {
@@ -102,6 +121,7 @@ export function ListingsPage() {
     setBrouillon(neutre);
     setFiltres(neutre);
     setFiltresOuverts(false);
+    oublierTypeDemande(undefined);
   }
 
   function changerTransaction(transaction: "location" | "vente") {

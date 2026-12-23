@@ -11,11 +11,12 @@
  * l'application ne le remontrera plus.
  *
  * Animations (principes d'Emil Kowalski, styles/theme.css) : la photo se pose
- * (léger dézoom), la marque descend, la carte sort d'un flou, puis les choix
+ * (léger dézoom), la marque descend, la carte monte, puis les choix
  * arrivent en cascade. Rien ne bouge si le système demande moins d'animations
  * (classes motion-safe:).
  *
- * Photo : Unsplash (licence Unsplash, usage libre), WebP 480 et 780 px.
+ * Photo : Unsplash, images.unsplash.com/photo-1776411156081-9d0c48e02dde
+ * (licence Unsplash, usage libre), recadrée en portrait, WebP 480 et 780 px.
  */
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -90,7 +91,8 @@ export function Bienvenue() {
             Votre prochain logement, en toute confiance
           </h1>
           <p className="m-0 mt-3" style={{ fontSize: 14, lineHeight: 1.55, color: TEXTE_SECONDAIRE }}>
-            Annonces certifiées, propriétaires vérifiés à Conakry. Sans démarcheur, paiement par Mobile Money.
+            Repérez les annonces certifiées et les propriétaires vérifiés à Conakry, puis candidatez depuis votre
+            téléphone.
           </p>
 
           <div className="w-full flex flex-col gap-2.5 mt-6">

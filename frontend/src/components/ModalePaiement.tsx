@@ -9,7 +9,7 @@
  * lieu d'échouer — le parcours reste parcourable de bout en bout.
  */
 import { Check, CheckCircle, ExternalLink, Smartphone, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import { paiementsAPI, type TypePaiementPayable } from "../api";
 import { useAction } from "../hooks/useApi";
@@ -53,6 +53,17 @@ export function ModalePaiement({
   const [enAttente, setEnAttente] = useState<string | null>(null);
 
   const paiement = useAction(paiementsAPI.initier);
+
+  /** Groupe radio : les flèches changent d'opérateur, comme un groupe natif. */
+  function surTouche(e: KeyboardEvent<HTMLDivElement>) {
+    const sens = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 0;
+    if (!sens) return;
+    e.preventDefault();
+    const i = METHODES.findIndex((m) => m.valeur === methode);
+    const suivante = (i + sens + METHODES.length) % METHODES.length;
+    setMethode(METHODES[suivante].valeur);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[suivante]?.focus();
+  }
 
   async function payer() {
     const reponse = await paiement.executer({
@@ -129,7 +140,12 @@ export function ModalePaiement({
       <p id="moyen-paiement" className="m-0 text-sm font-semibold mb-2.5" style={{ color: "#334155" }}>
         Moyen de paiement
       </p>
-      <div role="radiogroup" aria-labelledby="moyen-paiement" className="grid grid-cols-2 gap-3 mb-5">
+      <div
+        role="radiogroup"
+        aria-labelledby="moyen-paiement"
+        onKeyDown={surTouche}
+        className="grid grid-cols-2 gap-3 mb-5"
+      >
         {METHODES.map((m) => {
           const actif = methode === m.valeur;
           return (
@@ -138,6 +154,7 @@ export function ModalePaiement({
               type="button"
               role="radio"
               aria-checked={actif}
+              tabIndex={actif ? 0 : -1}
               onClick={() => setMethode(m.valeur)}
               className="appui relative h-16 flex items-center gap-2.5 px-3 rounded-2xl text-sm font-bold transition-colors"
               style={{

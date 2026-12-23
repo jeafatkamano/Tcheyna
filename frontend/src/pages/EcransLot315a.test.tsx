@@ -108,7 +108,7 @@ describe("ListingDetail", () => {
     await fiche();
     expect(conteneur.textContent).not.toMatch(/\d \/ \d/);
     expect(conteneur.querySelector('button[aria-label^="Voir la photo"]')).toBeNull();
-    expect(conteneur.querySelector('button[aria-label="Photo suivante"]')).toBeNull();
+    expect(conteneur.querySelector('button[aria-label$="photo suivante"]')).toBeNull();
     act(() => racine?.unmount());
 
     await fiche({ images: ["a.webp", "b.webp", "c.webp"] });
@@ -121,7 +121,7 @@ describe("ListingDetail", () => {
 
     // Au-delà de trois photos : « +n » passe à la suivante.
     await fiche({ images: ["a.webp", "b.webp", "c.webp", "d.webp", "e.webp"] });
-    const suivante = conteneur.querySelector<HTMLButtonElement>('button[aria-label="Photo suivante"]')!;
+    const suivante = conteneur.querySelector<HTMLButtonElement>('button[aria-label="+2 : photo suivante"]')!;
     expect(suivante.textContent).toBe("+2");
     act(() => suivante.click());
     expect(conteneur.textContent).toContain("2 / 5");
@@ -215,6 +215,16 @@ describe("ListingsPage", () => {
     expect(conteneur.querySelector('button[aria-label^="Filtres"]')?.getAttribute("aria-label")).toBe(
       "Filtres (1 actifs)",
     );
+  });
+
+  it("réinitialiser retire le type demandé, du filtre comme de l'URL", async () => {
+    api.rechercher.mockResolvedValue(page);
+    const router = await ouvrir("/tenant/listings?type=studio", [{ path: "/tenant/listings", Component: ListingsPage }]);
+    const reinit = [...conteneur.querySelectorAll("button")].find((b) => b.textContent === "Réinitialiser les filtres")!;
+    await act(async () => reinit.click());
+    expect(router.state.location.search).toBe("");
+    expect(api.rechercher).toHaveBeenLastCalledWith(expect.not.objectContaining({ type: "studio" }));
+    expect(conteneur.querySelector('button[aria-label^="Filtres"]')?.getAttribute("aria-label")).toBe("Filtres");
   });
 
   it("le panneau de filtres s'ouvre en feuille du bas", async () => {
