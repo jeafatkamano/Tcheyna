@@ -23,7 +23,7 @@ export type Retour = "ferme" | "quitte" | "recule";
 
 /**
  * Décide de l'effet du bouton retour d'Android :
- *   1. une feuille du bas ou le menu latéral est ouvert : il se ferme ;
+ *   1. une feuille du bas est ouverte : elle se ferme ;
  *   2. écran de départ (accueil du rôle, présentation, connexion) : l'appli se ferme ;
  *   3. sinon, page précédente s'il y en a une, ou fermeture de l'appli.
  */

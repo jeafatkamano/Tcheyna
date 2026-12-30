@@ -23,6 +23,7 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { OnboardingOwner } from "./pages/OnboardingOwner";
 import { OnboardingTenant } from "./pages/OnboardingTenant";
 import { PaiementsPage } from "./pages/PaiementsPage";
+import { MotDePassePage, ParametresPage } from "./pages/ParametresPage";
 import { RecuPage } from "./pages/RecuPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ConversationPage } from "./pages/shared/ConversationPage";
@@ -177,8 +178,8 @@ const ROUTES: RouteObject[] = [
       { index: true, element: <Navigate to="/tenant/dashboard" replace /> },
       { path: "dashboard", element: aLaDemande(TenantDashboard), handle: EN_TETE_PROPRE },
       { path: "listings", element: aLaDemande(ListingsPage), handle: EN_TETE_PROPRE },
-      { path: "matches", element: aLaDemande(TenantMatches) },
-      { path: "favoris", element: aLaDemande(FavorisPage) },
+      { path: "matches", element: aLaDemande(TenantMatches), handle: EN_TETE_PROPRE },
+      { path: "favoris", element: aLaDemande(FavorisPage), handle: EN_TETE_PROPRE },
       { path: "profile", element: aLaDemande(TenantProfile), handle: EN_TETE_PROPRE },
     ],
   },
@@ -213,9 +214,11 @@ const ROUTES: RouteObject[] = [
     element: <EspaceProtege />,
     children: [
       { path: "/messages", Component: MessagesList, handle: EN_TETE_PROPRE },
-      { path: "/notifications", Component: NotificationsPage },
-      { path: "/paiements", Component: PaiementsPage },
-      { path: "/paiements/:id", Component: RecuPage },
+      { path: "/notifications", Component: NotificationsPage, handle: EN_TETE_PROPRE },
+      { path: "/paiements", Component: PaiementsPage, handle: EN_TETE_PROPRE },
+      { path: "/paiements/:id", Component: RecuPage, handle: EN_TETE_PROPRE },
+      { path: "/parametres", Component: ParametresPage, handle: EN_TETE_PROPRE },
+      { path: "/parametres/mot-de-passe", Component: MotDePassePage, handle: EN_TETE_PROPRE },
       { path: "/profil/:id", Component: TenantProfileView },
     ],
   },

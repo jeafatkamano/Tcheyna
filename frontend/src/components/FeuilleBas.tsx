@@ -67,14 +67,14 @@ export function FeuilleBas({ titre, onFermer, children, pied }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end">
-      <div className="absolute inset-0 bg-black/50" onClick={onFermer} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/50 motion-safe:animate-fondu" onClick={onFermer} aria-hidden="true" />
       <div
         ref={feuille}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitre}
         tabIndex={-1}
-        className="relative w-full flex flex-col rounded-t-3xl bg-white outline-none"
+        className="relative w-full flex flex-col rounded-t-3xl bg-white outline-none motion-safe:animate-feuille"
         style={{ maxHeight: "85dvh" }}
       >
         <div className="flex justify-center pt-2.5" aria-hidden="true">

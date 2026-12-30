@@ -16,6 +16,7 @@ import type { LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { notificationsAPI, type Notification } from "../api";
+import { BoutonRetour, EnTetePage } from "../components/EnTetePage";
 import { Erreur, ListeVide, SqueletteCartes } from "../components/Etats";
 import { useAction, useApi } from "../hooks/useApi";
 import { formatRelatif } from "../lib/format";
@@ -72,16 +73,11 @@ export function NotificationsPage() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-5" style={{ background: "#1E3A5F" }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
-              Notifications
-            </h1>
-            <p className="text-white/60 text-sm">
-              {nonLues ? `${nonLues} non lue${nonLues > 1 ? "s" : ""}` : "Tout est à jour"}
-            </p>
-          </div>
+      <EnTetePage arrondi gauche={<BoutonRetour repli="/" />} titre="Notifications">
+        <div className="min-h-9 flex items-center justify-between gap-3">
+          <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
+            {nonLues ? `${nonLues} non lue${nonLues > 1 ? "s" : ""}` : "Tout est à jour"}
+          </p>
           {nonLues > 0 && (
             <button
               onClick={async () => {
@@ -89,14 +85,14 @@ export function NotificationsPage() {
                 if (ok) void notifications.recharger();
               }}
               disabled={toutLire.enCours}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
-              style={{ background: "rgba(249,115,22,0.2)", color: "#F97316" }}
+              className="appui min-h-11 px-3.5 rounded-xl text-xs font-semibold disabled:opacity-50"
+              style={{ background: "rgba(255,255,255,0.12)", color: "#FDBA74" }}
             >
               Tout marquer comme lu
             </button>
           )}
         </div>
-      </div>
+      </EnTetePage>
 
       <div className="px-4 pt-5 space-y-3">
         {notifications.chargement ? (

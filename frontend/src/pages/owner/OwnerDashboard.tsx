@@ -13,7 +13,7 @@ import { Link } from "react-router";
 import { listingsAPI, matchesAPI } from "../../api";
 import { BadgeVerification, ScoreCircle } from "../../components/BadgeVerification";
 import { Avatar } from "../../components/Avatar";
-import { BoutonMenuAvatar, BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
+import { BoutonCompte, BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide, MessageSucces, SqueletteCartes } from "../../components/Etats";
 import { ListingCard } from "../../components/ListingCard";
 import { BandeauTelephoneAVerifier } from "../../components/VerificationPublication";
@@ -54,7 +54,7 @@ export function OwnerDashboard() {
       {/* En-tête (mêmes éléments que l'accueil du locataire, lot 3.15a) */}
       <EnTetePage
         arrondi
-        gauche={<BoutonMenuAvatar nom={user?.full_name} url={user?.avatar_url} />}
+        gauche={<BoutonCompte nom={user?.full_name} url={user?.avatar_url} />}
         titre={
           <div className="min-w-0">
             <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.78)" }}>

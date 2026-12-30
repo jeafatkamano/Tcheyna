@@ -1,6 +1,7 @@
 import { Heart } from "lucide-react";
 
 import { favorisAPI, type Listing } from "../../api";
+import { BoutonRetour, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide, SqueletteCartes } from "../../components/Etats";
 import { ListingCard } from "../../components/ListingCard";
 import { useApi } from "../../hooks/useApi";
@@ -24,14 +25,11 @@ export function FavorisPage() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-5" style={{ background: "#1E3A5F" }}>
-        <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
-          Mes favoris
-        </h1>
-        <p className="text-white/60 text-sm">
+      <EnTetePage arrondi gauche={<BoutonRetour repli="/parametres" />} titre="Mes favoris">
+        <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
           {favoris.data ? `${favoris.data.total} annonce${favoris.data.total > 1 ? "s" : ""} sauvegardée${favoris.data.total > 1 ? "s" : ""}` : "Vos annonces sauvegardées"}
         </p>
-      </div>
+      </EnTetePage>
 
       <div className="px-4 pt-5 space-y-4">
         {favoris.chargement ? (

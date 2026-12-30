@@ -13,6 +13,7 @@ import {
 } from "../../api";
 import { BadgeProprietaireVerifie } from "../../components/BadgeVerification";
 import { ConclusionLocation } from "../../components/ConclusionLocation";
+import { BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide, MessageErreur, SqueletteCartes } from "../../components/Etats";
 import { useAction, useApi } from "../../hooks/useApi";
 import { STATUTS_CANDIDATURE } from "../../lib/statutsCandidature";
@@ -55,14 +56,12 @@ export function TenantMatches() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-5" style={{ background: "#1E3A5F" }}>
-        <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
-          Mes candidatures
-        </h1>
-        <p className="text-white/60 text-sm">Le suivi de vos dossiers déposés</p>
-
+      <EnTetePage arrondi titre="Mes candidatures" droite={<BoutonNotifications />}>
+        <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
+          Le suivi de vos dossiers déposés
+        </p>
         {stats && (
-          <div className="grid grid-cols-4 gap-2 mt-5">
+          <div className="grid grid-cols-4 gap-2">
             {[
               { label: "Total", valeur: stats.total },
               { label: "En attente", valeur: stats.en_attente },
@@ -75,12 +74,12 @@ export function TenantMatches() {
                 style={{ background: "rgba(255,255,255,0.08)" }}
               >
                 <span className="text-white font-bold text-xl block">{s.valeur}</span>
-                <span className="text-white/50 text-xs leading-tight">{s.label}</span>
+                <span className="text-white/80 text-xs leading-tight">{s.label}</span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </EnTetePage>
 
       <div
         className="flex gap-2 px-4 py-3 overflow-x-auto"

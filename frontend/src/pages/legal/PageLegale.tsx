@@ -6,7 +6,7 @@
  */
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { champsACompleter, EDITEUR, renseigne, type ChampEditeur } from "../../lib/editeur";
 
@@ -21,6 +21,8 @@ export function PageLegale({
   sousTitre: string;
   children: ReactNode;
 }) {
+  const navigate = useNavigate();
+  const premiere = useLocation().key === "default";
   return (
     <div className="min-h-screen" style={{ background: "#F0F4FA" }}>
       <div
@@ -28,10 +30,15 @@ export function PageLegale({
         // Fond sous la barre d'état (bord à bord, index.css), contenu en dessous.
         style={{ background: "#1E3A5F", paddingTop: "calc(1.5rem + var(--inset-haut))" }}
       >
-        <Link to="/" className="inline-flex items-center gap-2 text-white/70 text-sm mb-4">
-          <ArrowLeft size={17} />
+        {/* Page précédente (Paramètres, inscription) ; accueil si ouverte directement. */}
+        <button
+          type="button"
+          onClick={() => (premiere ? navigate("/") : navigate(-1))}
+          className="min-h-11 inline-flex items-center gap-2 text-white/80 text-sm mb-2"
+        >
+          <ArrowLeft size={17} aria-hidden="true" />
           Retour
-        </Link>
+        </button>
         <h1 className="text-white font-bold" style={{ fontSize: "22px" }}>
           {titre}
         </h1>

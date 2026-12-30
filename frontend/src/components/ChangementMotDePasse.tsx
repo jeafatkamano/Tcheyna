@@ -21,8 +21,9 @@ const LONGUEUR_MIN = 8;
 const CHAMP = "w-full px-4 py-3 rounded-xl outline-none";
 const STYLE_CHAMP = { background: "white", border: "1.5px solid #E2E8F0", fontSize: "15px" };
 
-export function ChangementMotDePasse() {
-  const [ouvert, setOuvert] = useState(false);
+/** `enPage` : formulaire toujours ouvert, sans « Annuler » (page Mot de passe). */
+export function ChangementMotDePasse({ enPage = false }: { enPage?: boolean }) {
+  const [ouvert, setOuvert] = useState(enPage);
   const [afficher, setAfficher] = useState(false);
   const [succes, setSucces] = useState<string | null>(null);
   const [erreurLocale, setErreurLocale] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export function ChangementMotDePasse() {
     const ok = await changement.executer(form.ancien, form.nouveau);
     if (ok) {
       reinitialiser();
-      setOuvert(false);
+      setOuvert(enPage);
       setSucces("Mot de passe modifié.");
       setTimeout(() => setSucces(null), 4000);
     }
@@ -80,12 +81,16 @@ export function ChangementMotDePasse() {
 
   return (
     <form onSubmit={soumettre} className="space-y-3">
-      <div className="flex items-center gap-2 mb-1">
-        <KeyRound size={17} style={{ color: "#1E3A5F" }} />
-        <h4 className="font-bold text-sm" style={{ color: "#1E293B" }}>
-          Changer mon mot de passe
-        </h4>
-      </div>
+      {enPage ? (
+        <MessageSucces message={succes} />
+      ) : (
+        <div className="flex items-center gap-2 mb-1">
+          <KeyRound size={17} style={{ color: "#1E3A5F" }} />
+          <h4 className="font-bold text-sm" style={{ color: "#1E293B" }}>
+            Changer mon mot de passe
+          </h4>
+        </div>
+      )}
 
       <div>
         <label htmlFor="mdp-ancien" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
@@ -151,17 +156,19 @@ export function ChangementMotDePasse() {
       <MessageErreur message={erreurLocale ?? changement.erreur} />
 
       <div className="flex gap-2 pt-1">
-        <button
-          type="button"
-          onClick={() => {
-            setOuvert(false);
-            reinitialiser();
-          }}
-          className="flex-1 py-3 rounded-2xl font-semibold"
-          style={{ background: "#F1F5F9", color: "#64748B" }}
-        >
-          Annuler
-        </button>
+        {!enPage && (
+          <button
+            type="button"
+            onClick={() => {
+              setOuvert(false);
+              reinitialiser();
+            }}
+            className="flex-1 py-3 rounded-2xl font-semibold"
+            style={{ background: "#F1F5F9", color: "#64748B" }}
+          >
+            Annuler
+          </button>
+        )}
         <button
           type="submit"
           disabled={changement.enCours}

@@ -3,7 +3,6 @@ import {
   CheckCircle,
   Clock,
   Star,
-  LogOut,
   Mail,
   MapPin,
   Phone,
@@ -12,13 +11,10 @@ import {
   Users,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
 import type { LucideIcon } from "lucide-react";
 
 import { passportAPI, type TenantPassport, type TypeDocument } from "../../api";
 import { ScoreCircle, VerificationSteps } from "../../components/BadgeVerification";
-import { ChangementMotDePasse } from "../../components/ChangementMotDePasse";
-import { LiensLegaux } from "../../components/LiensLegaux";
 import { EnTeteProfil } from "../../components/EnTeteProfil";
 import { Segment } from "../../components/Segment";
 import { Chargement, Erreur, MessageErreur, MessageSucces } from "../../components/Etats";
@@ -51,8 +47,7 @@ const CHAMP = "w-full px-4 py-3 rounded-xl outline-none";
 const STYLE_CHAMP = { background: "white", border: "1.5px solid #E2E8F0", fontSize: "15px" };
 
 export function TenantProfile() {
-  const navigate = useNavigate();
-  const { user, deconnecter, rafraichir } = useAuth();
+  const { user, rafraichir } = useAuth();
   const [onglet, setOnglet] = useState<Onglet>("dossier");
   const [succes, setSucces] = useState<string | null>(null);
 
@@ -149,24 +144,6 @@ export function TenantProfile() {
               label="Localisation"
               valeur={[user?.quartier, user?.ville, user?.pays].filter(Boolean).join(", ") || "—"}
             />
-
-            <div className="pt-4 mt-2 border-t border-gray-100">
-              <ChangementMotDePasse />
-            </div>
-
-            <button
-              onClick={() => {
-                deconnecter();
-                navigate("/");
-              }}
-              className="w-full mt-2 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2"
-              style={{ background: "#FEE2E2", color: "#DC2626" }}
-            >
-              <LogOut size={17} />
-              Se déconnecter
-            </button>
-
-            <LiensLegaux />
           </div>
         )}
       </div>
