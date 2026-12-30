@@ -187,8 +187,7 @@ function AbonnementPasseport({ abonnement }: { abonnement?: TenantPassport["abon
       {!actif && (
         <button
           onClick={() => setOuvert(true)}
-          className="w-full py-3 rounded-xl text-sm font-semibold text-white"
-          style={{ background: "#F97316" }}
+          className="bouton-action appui w-full py-3 rounded-xl text-sm font-semibold text-white"
         >
           S'abonner · {formatMontant(PRIX_ABONNEMENT, "GNF")} / an
         </button>
@@ -773,7 +772,7 @@ function OngletCriteres({
                   type="button"
                   onClick={() => basculerQuartier(q)}
                   className="px-3 py-1.5 rounded-full text-xs font-semibold transition-colors"
-                  style={{ background: actif ? "#F97316" : "#F0F4FA", color: actif ? "white" : "#64748B" }}
+                  style={{ background: actif ? "#C2410C" : "#F0F4FA", color: actif ? "white" : "#64748B" }}
                 >
                   {q}
                 </button>
@@ -787,8 +786,7 @@ function OngletCriteres({
         <button
           onClick={enregistrer}
           disabled={enregistrement.enCours}
-          className="w-full py-3.5 rounded-2xl font-semibold text-white disabled:opacity-60"
-          style={{ background: "#F97316" }}
+          className="bouton-action appui w-full py-3.5 rounded-2xl font-semibold text-white disabled:opacity-60"
         >
           {enregistrement.enCours ? "Enregistrement…" : "Enregistrer mes critères"}
         </button>

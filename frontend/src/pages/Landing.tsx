@@ -194,8 +194,8 @@ export function Landing() {
         <div className="mt-10 text-center">
           <Link
             to={user ? accueilDuRole() : "/inscription"}
-            className="inline-flex items-center gap-2 py-4 px-8 rounded-2xl font-semibold text-white transition-transform active:scale-95"
-            style={{ background: "#F97316", fontSize: "16px" }}
+            className="bouton-action appui inline-flex items-center gap-2 py-4 px-8 rounded-2xl font-semibold text-white"
+            style={{ fontSize: "16px" }}
           >
             {user ? "Retourner à mon espace" : "Commencer gratuitement"}
             <ArrowRight size={18} />

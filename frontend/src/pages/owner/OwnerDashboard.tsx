@@ -213,8 +213,7 @@ export function OwnerDashboard() {
             <Link
               ref={publierRef}
               to="/owner/listings/nouveau"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white"
-              style={{ background: "#F97316" }}
+              className="bouton-action appui flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white"
             >
               <Plus size={14} />
               Publier

@@ -68,7 +68,7 @@ export function TeleversementAvatar({ taille = 80, surFonce = false }: Props) {
 
         <label
           className="absolute -bottom-1 -right-1 flex items-center justify-center rounded-full cursor-pointer shadow-md"
-          style={{ width: 30, height: 30, background: "#F97316" }}
+          style={{ width: 30, height: 30, background: "#C2410C" }}
           title="Changer la photo de profil"
         >
           <input

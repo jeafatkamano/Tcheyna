@@ -42,8 +42,7 @@ export function OwnerListings() {
           <div className="flex items-center gap-2">
             <Link
               to="/owner/listings/nouveau"
-              className="h-11 flex items-center gap-1.5 px-4 rounded-[14px] text-sm font-bold text-white lg:hidden"
-              style={{ background: "#F97316" }}
+              className="bouton-action appui h-11 flex items-center gap-1.5 px-4 rounded-[14px] text-sm font-bold text-white lg:hidden"
             >
               <Plus size={16} aria-hidden="true" />
               Publier

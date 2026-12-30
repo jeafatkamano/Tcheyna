@@ -145,7 +145,7 @@ export function AdminDashboard() {
               onClick={() => setOnglet(o.cle)}
               className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5"
               style={{
-                background: onglet === o.cle ? "#F97316" : "transparent",
+                background: onglet === o.cle ? "#C2410C" : "transparent",
                 color: onglet === o.cle ? "white" : "#64748B",
               }}
             >

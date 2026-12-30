@@ -760,7 +760,7 @@ function Formulaire({
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, [eq.cle]: !f[eq.cle] }))}
                     className="px-3.5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5"
-                    style={{ background: actif ? "#F97316" : "#F0F4FA", color: actif ? "white" : "#64748B" }}
+                    style={{ background: actif ? "#C2410C" : "#F0F4FA", color: actif ? "white" : "#64748B" }}
                   >
                     {actif && <Check size={13} />}
                     {eq.label}
@@ -793,8 +793,8 @@ function Formulaire({
             ref={publierRef}
             type="submit"
             disabled={enCours}
-            className="w-full py-4 rounded-2xl font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
-            style={{ background: "#F97316", fontSize: "16px" }}
+            className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white disabled:opacity-60"
+            style={{ fontSize: "16px" }}
           >
             {enCours ? "Enregistrement…" : courante ? "Enregistrer les modifications" : "Publier l'annonce"}
           </button>

@@ -143,8 +143,7 @@ export function PhoneVerification({ onVerifie }: Props) {
           <button
             onClick={verifier}
             disabled={verification.enCours || code.length !== 6}
-            className="w-full py-3.5 rounded-2xl font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
-            style={{ background: "#F97316" }}
+            className="bouton-action appui w-full py-3.5 rounded-2xl font-semibold text-white disabled:opacity-50"
           >
             {verification.enCours ? "Vérification…" : "Valider le code"}
           </button>

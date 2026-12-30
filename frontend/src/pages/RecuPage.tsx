@@ -173,8 +173,7 @@ export function RecuPage() {
         {paiement.type_paiement === "frais_mise_en_relation" && paiement.statut === "success" && (
           <Link
             to="/owner/matches"
-            className="block w-full py-3.5 rounded-2xl font-semibold text-center text-white"
-            style={{ background: "#F97316" }}
+            className="bouton-action appui block w-full py-3.5 rounded-2xl font-semibold text-center text-white"
           >
             Candidature acceptée : voir mes candidats
           </Link>

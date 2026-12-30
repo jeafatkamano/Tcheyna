@@ -78,7 +78,7 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
                 {notifsNonLues > 0 && (
                   <span
                     className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-white flex items-center justify-center font-bold"
-                    style={{ background: "#F97316", fontSize: "10px" }}
+                    style={{ background: "#C2410C", fontSize: "10px" }}
                   >
                     {notifsNonLues > 9 ? "9+" : notifsNonLues}
                   </span>

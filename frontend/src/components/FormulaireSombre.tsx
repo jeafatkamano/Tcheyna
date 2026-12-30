@@ -340,8 +340,8 @@ export function BoutonPrincipal({ children, className, ...props }: ButtonHTMLAtt
     <button
       type="submit"
       {...props}
-      className={`w-full h-14 rounded-2xl font-bold text-white flex items-center justify-center gap-2.5 disabled:opacity-60 ${className ?? ""}`}
-      style={{ fontSize: 16, background: "#F97316", boxShadow: "0 10px 24px rgba(249,115,22,0.35)" }}
+      className={`bouton-action appui w-full h-14 rounded-2xl font-bold text-white flex items-center justify-center gap-2.5 disabled:opacity-60 ${className ?? ""}`}
+      style={{ fontSize: 16 }}
     >
       {children}
     </button>

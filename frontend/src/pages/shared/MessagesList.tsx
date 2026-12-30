@@ -267,7 +267,7 @@ function CarteDiscussion({
           {nonLus && (
             <span
               className="min-w-5 h-5 px-1.5 rounded-full text-white flex items-center justify-center font-extrabold shrink-0"
-              style={{ background: "#F97316", fontSize: 11 }}
+              style={{ background: "#C2410C", fontSize: 11 }}
               aria-label={`${nbNonLus} non lu${nbNonLus > 1 ? "s" : ""}`}
             >
               {nbNonLus}

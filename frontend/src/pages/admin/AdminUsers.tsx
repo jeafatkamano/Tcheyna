@@ -76,7 +76,7 @@ export function AdminUsers() {
             onClick={() => setRole(r.valeur)}
             className="px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all"
             style={{
-              background: role === r.valeur ? "#F97316" : "rgba(255,255,255,0.12)",
+              background: role === r.valeur ? "#C2410C" : "rgba(255,255,255,0.12)",
               color: role === r.valeur ? "white" : "rgba(255,255,255,0.6)",
             }}
           >

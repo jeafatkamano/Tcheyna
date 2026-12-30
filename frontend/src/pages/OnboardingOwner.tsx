@@ -143,8 +143,8 @@ function ParcoursProprietaire({ onTermine }: { onTermine: () => void }) {
 
               <Link
                 to="/owner/listings/nouveau"
-                className="w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
-                style={{ background: "#F97316", fontSize: "16px" }}
+                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
+                style={{ fontSize: "16px" }}
               >
                 Publier une annonce
                 <ArrowRight size={18} />
