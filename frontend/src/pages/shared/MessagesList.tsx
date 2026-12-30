@@ -12,7 +12,7 @@
  * bouton. Une discussion fermée à l'écriture porte la mention « Fermée ».
  */
 import { Loader2, Lock, MessageSquare } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import {
@@ -57,15 +57,22 @@ interface Props {
   volet?: boolean;
   /** Mise en relation de la discussion ouverte à droite. */
   actif?: string;
+  /** Avance quand une discussion est lue ou reçoit un message à côté : la liste se recharge. */
+  activite?: number;
 }
 
-export function MessagesList({ volet = false, actif }: Props = {}) {
+export function MessagesList({ volet = false, actif, activite = 0 }: Props = {}) {
   const { user } = useAuth();
   const estLocataire = user?.role === "tenant";
   const conversations = useApi(
     (signal) => messagesAPI.conversations({ page: 1, per_page: PAR_PAGE }, signal),
     [],
   );
+
+  const { recharger } = conversations;
+  useEffect(() => {
+    if (activite > 0) void recharger(); // les données affichées restent en place
+  }, [activite, recharger]);
 
   // Statut de chaque candidature, par identifiant de mise en relation. Un
   // échec n'empêche pas la liste : la pastille ne s'affiche pas.
@@ -83,13 +90,15 @@ export function MessagesList({ volet = false, actif }: Props = {}) {
   );
 
   // Pages suivantes, ajoutées à la première à chaque « Afficher plus ». Un
-  // rechargement de la première page (« Réessayer ») repart de zéro.
+  // rechargement de la première page (« Réessayer ») repart de zéro ; dans le
+  // volet, il est automatique : les pages déjà affichées sont gardées à la suite.
   const [suite, setSuite] = useState<Suite | null>(null);
   const [suiteEnCours, setSuiteEnCours] = useState(false);
   const [erreurSuite, setErreurSuite] = useState<string | null>(null);
-  const suiteValide = suite && suite.source === conversations.data ? suite : null;
+  const suiteValide = suite && (volet || suite.source === conversations.data) ? suite : null;
 
-  const liste = suiteValide?.liste ?? conversations.data?.conversations ?? [];
+  const premiere = conversations.data?.conversations ?? [];
+  const liste = suiteValide ? ajouterSansDoublon(volet ? premiere : [], suiteValide.liste) : premiere;
   const pageCourante = suiteValide?.page ?? conversations.data?.page ?? 1;
   // Sans `pages`, le serveur a tout renvoyé : pas de bouton.
   const pages = conversations.data?.pages;

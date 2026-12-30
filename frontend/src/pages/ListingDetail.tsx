@@ -553,15 +553,6 @@ export function ListingDetail() {
       <EcranAnnoncePC>
         <div className="flex items-start justify-between gap-6">
           <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="h-10 -ml-2 px-2 mb-2 inline-flex items-center gap-2 rounded-lg font-semibold hover:underline underline-offset-4"
-              style={{ fontSize: 14, color: "#475569" }}
-            >
-              <ArrowLeft size={18} aria-hidden="true" />
-              Retour
-            </button>
             <h1
               className="m-0 font-extrabold"
               style={{ fontSize: 34, lineHeight: 1.15, letterSpacing: "-0.6px", color: "#0F2040" }}
@@ -585,7 +576,7 @@ export function ListingDetail() {
               )}
             </div>
           </div>
-          <div className="shrink-0 pt-12 flex gap-2.5">
+          <div className="shrink-0 flex gap-2.5">
             <button type="button" onClick={partager} className={BOUTON_CLAIR} style={STYLE_BOUTON_CLAIR}>
               <Share2 size={18} aria-hidden="true" />
               Partager
@@ -613,10 +604,11 @@ export function ListingDetail() {
             {equipements}
             {compatibilite}
             {localisation}
+            {proprietaire}
           </div>
 
           {/* Prix et action : toujours sous les yeux pendant la lecture */}
-          <aside className="sticky top-[96px] flex flex-col gap-4">
+          <aside className="sticky top-[calc(96px+var(--inset-haut))] flex flex-col gap-4">
             <div
               className="bg-white p-6 flex flex-col gap-4"
               style={{ borderRadius: 24, boxShadow: "0 18px 44px rgba(15,32,64,0.12)" }}
@@ -635,7 +627,6 @@ export function ListingDetail() {
               {disponibilite}
               {formulaireOuvert ? formulaire : action}
             </div>
-            {proprietaire}
             {prixVente}
             {coutEntree}
           </aside>
@@ -838,10 +829,22 @@ const STYLE_BOUTON_CLAIR = { fontSize: 14, color: "#1E293B", border: "1.5px soli
 
 /** Fiche sur ordinateur : barre du haut du site, contenu centré, pied de page. */
 function EcranAnnoncePC({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   return (
     <div className="min-h-screen flex flex-col" style={{ background: "#F0F4FA" }}>
       <BarreSite />
-      <main className="pc-page grow pt-6 pb-16 flex flex-col gap-7">{children}</main>
+      <main className="pc-page grow pt-6 pb-16 flex flex-col gap-7">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="self-start h-10 -ml-2 px-2 -mb-5 inline-flex items-center gap-2 rounded-lg font-semibold hover:underline underline-offset-4"
+          style={{ fontSize: 14, color: "#475569" }}
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+          Retour
+        </button>
+        {children}
+      </main>
       <PiedPC />
     </div>
   );
@@ -868,7 +871,7 @@ function GaleriePC({
     "appui absolute top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-white flex items-center justify-center";
 
   return (
-    <div className={`h-[460px] grid gap-3 ${plusieurs ? "grid-cols-[minmax(0,1fr)_200px]" : ""}`}>
+    <div className={`h-[min(460px,46vh)] min-h-[300px] grid gap-3 ${plusieurs ? "grid-cols-[minmax(0,1fr)_200px]" : ""}`}>
       <div className="relative min-h-0 overflow-hidden" style={{ borderRadius: 24, background: "#0F2040" }}>
         <PhotoAnnonce
           key={index}

@@ -521,7 +521,7 @@ function OngletSuggestions() {
 
   return (
     <div className="pc-page pc-duo px-4 pt-5 lg:pt-8 space-y-4">
-      <div className="rounded-2xl p-4" style={{ background: "#EFF6FF", border: "1.5px solid #BFDBFE" }}>
+      <div className="pc-plein rounded-2xl p-4" style={{ background: "#EFF6FF", border: "1.5px solid #BFDBFE" }}>
         <div className="flex items-center gap-2 mb-1">
           <Sparkles size={16} style={{ color: "#1D4ED8" }} />
           <p className="font-semibold text-sm" style={{ color: "#1E3070" }}>
@@ -533,7 +533,7 @@ function OngletSuggestions() {
         </p>
       </div>
 
-      <div>
+      <div className="pc-plein lg:max-w-lg">
         <label htmlFor="annonce" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
           Pour quelle annonce ?
         </label>

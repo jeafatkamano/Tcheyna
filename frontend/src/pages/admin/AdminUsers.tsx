@@ -38,7 +38,7 @@ export function AdminUsers() {
 
   return (
     <div className="pb-8">
-      <div className="pc-page px-4 pt-6 pb-4 lg:pt-8" style={{ background: "#0F2040" }}>
+      <div className="bande-unie pc-page px-4 pt-6 pb-4 lg:pt-8">
         <div className="flex items-center gap-3 mb-4">
           <Link to="/admin" className="p-2 -ml-2 rounded-lg text-white/70 hover:text-white">
             <ArrowLeft size={20} />
@@ -67,8 +67,8 @@ export function AdminUsers() {
       </div>
 
       <div
-        className="pc-page flex gap-2 px-4 py-3 overflow-x-auto"
-        style={{ background: "#0F2040", borderBottom: "1px solid rgba(255,255,255,0.1)" }}
+        className="bande-unie pc-page flex gap-2 px-4 py-3 overflow-x-auto"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.1)" }}
       >
         {ROLES.map((r) => (
           <button

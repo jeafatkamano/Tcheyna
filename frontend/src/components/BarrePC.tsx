@@ -26,7 +26,7 @@ const ROND =
   "relative w-11 h-11 rounded-full inline-flex items-center justify-center text-[#334155] transition-colors hover:bg-[#F0F4FA]";
 
 export function BarrePC({ messagesNonLus = 0, notifsNonLues = 0, ancres = [] }: Props) {
-  const { user, accueilDuRole } = useAuth();
+  const { user, chargement, accueilDuRole } = useAuth();
   const { pathname } = useLocation();
 
   return (
@@ -131,7 +131,7 @@ export function BarrePC({ messagesNonLus = 0, notifsNonLues = 0, ancres = [] }: 
               </Link>
             </div>
           </>
-        ) : (
+        ) : chargement ? null : ( // session en cours de vérification : ni compte, ni « Se connecter »
           <>
             {ancres.length > 0 && (
               <nav aria-label="Sections de la page" className="flex items-center gap-1">
@@ -167,8 +167,8 @@ export function BarrePC({ messagesNonLus = 0, notifsNonLues = 0, ancres = [] }: 
 }
 
 /** Barre des pages hors de l'espace connecté (accueil, fiche, légal, discussion) : charge ses compteurs. */
-export function BarreSite({ ancres }: Pick<Props, "ancres">) {
-  return <BarrePC {...useCompteurs()} ancres={ancres} />;
+export function BarreSite({ ancres, activite }: Pick<Props, "ancres"> & { activite?: number }) {
+  return <BarrePC {...useCompteurs(activite)} ancres={ancres} />;
 }
 
 const LIENS_PIED = [
@@ -179,7 +179,7 @@ const LIENS_PIED = [
 
 export function PiedPC() {
   return (
-    <footer className="pc-page bg-white" style={{ borderTop: "1px solid #E2E8F0" }}>
+    <footer className="pc-page bg-white" style={{ borderTop: "1px solid #E2E8F0", paddingBottom: "var(--inset-bas)" }}>
       <div className="py-6 flex items-center justify-between gap-6" style={{ fontSize: 13, color: "#475569" }}>
         <span>© {new Date().getFullYear()} Tcheyna · Conakry, République de Guinée</span>
         <nav aria-label="Informations légales" className="flex gap-6">

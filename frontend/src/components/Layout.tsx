@@ -6,6 +6,7 @@
  * par l'avatar et par l'onglet Profil.
  */
 import { Bell } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, Outlet, useLocation, useMatches } from "react-router";
 
 import { useAuth } from "../context/AuthContext";
@@ -18,13 +19,12 @@ import { BoutonCompte } from "./EnTetePage";
 import { Chargement } from "./Etats";
 import { entreeActive, navigationDuRole } from "./navigation";
 
-export function Layout() {
+/** `children` : contenu donné directement, au lieu de la route enfant (messagerie). */
+export function Layout({ children }: { children?: ReactNode } = {}) {
   const location = useLocation();
   const { user, chargement } = useAuth();
-  const poignees = useMatches().map((m) => m.handle as PoigneeRoute | undefined);
   // Page qui dessine son propre en-tête (handle de la route) : pas de barre haute.
-  const enTetePropre = poignees.some((p) => p?.enTetePropre);
-  const pleineHauteur = poignees.some((p) => p?.pleineHauteur);
+  const enTetePropre = useMatches().some((m) => (m.handle as PoigneeRoute | undefined)?.enTetePropre);
   const { messagesNonLus, notifsNonLues } = useCompteurs();
   const pc = useGrandEcran();
 
@@ -47,10 +47,8 @@ export function Layout() {
       <CoqueContext.Provider value={{ notifsNonLues, messagesNonLus }}>
         <div className="min-h-screen flex flex-col" style={{ background: "#F0F4FA" }}>
           <BarrePC messagesNonLus={messagesNonLus} notifsNonLues={notifsNonLues} />
-          <main className={pleineHauteur ? "flex-1" : "flex-1 pb-14"}>
-            <Outlet />
-          </main>
-          {!pleineHauteur && <PiedPC />}
+          <main className="flex-1 pb-14">{children ?? <Outlet />}</main>
+          <PiedPC />
         </div>
       </CoqueContext.Provider>
     );
@@ -92,7 +90,7 @@ export function Layout() {
         )}
 
         <main className="flex-1" style={{ paddingBottom: "calc(104px + var(--inset-bas))" }}>
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
 
         {/* Navigation basse (refonte) : barre blanche flottante, au-dessus de

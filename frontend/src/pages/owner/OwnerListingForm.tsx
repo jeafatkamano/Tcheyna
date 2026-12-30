@@ -332,7 +332,7 @@ function Formulaire({
 
   return (
     <div className="pb-8">
-      <div className="pc-etroit px-4 pt-6 pb-5 lg:py-8" style={{ background: "var(--degrade-nuit)" }}>
+      <div className="bande-nuit pc-etroit px-4 pt-6 pb-5 lg:py-8">
         <div className="flex items-center gap-3">
           <Link to="/owner/listings" className="p-2 -ml-2 rounded-lg text-white/70 hover:text-white">
             <ArrowLeft size={20} />

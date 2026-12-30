@@ -9,7 +9,8 @@ import { useLocation } from "react-router";
 import { messagesAPI, notificationsAPI } from "../api";
 import { useAuth } from "../context/AuthContext";
 
-export function useCompteurs() {
+/** `activite` : change quand un message est lu ou envoyé sur place. */
+export function useCompteurs(activite = 0) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [messagesNonLus, setMessagesNonLus] = useState(0);
@@ -29,7 +30,7 @@ export function useCompteurs() {
     return () => {
       vivant = false;
     };
-  }, [user, pathname]);
+  }, [user, pathname, activite]);
 
   return { messagesNonLus, notifsNonLues };
 }

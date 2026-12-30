@@ -59,8 +59,14 @@ function motifDuRefus(err: ApiError): string {
   return typeof motif === "string" ? motif : "candidature_close";
 }
 
-/** `volet` : à droite de la liste sur ordinateur, au lieu du plein écran. */
-export function ConversationPage({ volet = false }: { volet?: boolean } = {}) {
+interface Props {
+  /** À droite de la liste sur ordinateur, au lieu du plein écran. */
+  volet?: boolean;
+  /** Discussion lue, message envoyé ou reçu. */
+  onActivite?: () => void;
+}
+
+export function ConversationPage({ volet = false, onActivite }: Props = {}) {
   const { matchId } = useParams<{ matchId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -108,6 +114,11 @@ export function ConversationPage({ volet = false }: { volet?: boolean } = {}) {
   useEffect(() => {
     finDuFil.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [dernierId]);
+
+  const chargee = Boolean(conversation.data);
+  useEffect(() => {
+    if (chargee) onActivite?.();
+  }, [chargee, dernierId, onActivite]);
 
   const premierId = messages[0]?.id;
   useLayoutEffect(() => {

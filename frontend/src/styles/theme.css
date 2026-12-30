@@ -245,7 +245,18 @@
 /* Contenu centré, fond pleine largeur : la marge intérieure grandit avec
    l'écran au lieu d'ajouter un conteneur. Hors couche Tailwind, donc
    prioritaire sur le `px-*` du téléphone posé sur le même élément. */
+/* Bandeaux des pages sans en-tête partagé : bleu nuit uni sur téléphone. */
+.bande-nuit,
+.bande-unie {
+  background: var(--tcheyna-nuit);
+}
 @media (min-width: 1024px) {
+  .bande-nuit {
+    background: var(--degrade-nuit);
+  }
+  .bande-unie {
+    background: var(--tcheyna-nuit-fonce);
+  }
   .pc-page {
     padding-inline: max(32px, calc((100% - 1136px) / 2));
   }

@@ -67,12 +67,20 @@ export function ListingsPage() {
   // Brouillon : les filtres du panneau ne s'appliquent qu'à sa validation.
   const [brouillon, setBrouillon] = useState<FiltresAnnonces>(filtres);
 
+  // Ordinateur : la colonne de filtres s'applique toute seule, 350 ms après le
+  // dernier geste (le curseur du loyer envoie sinon une requête par cran).
+  const [enAttente, setEnAttente] = useState<Partial<FiltresAnnonces> | null>(null);
+  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Au démontage, et quand ?type= change (onglet « Annonces » touché entre-temps).
+  useEffect(() => () => clearTimeout(minuterie.current), [typeDemande]);
+
   // L'URL change sans démonter la page (onglet « Annonces » touché depuis
   // ?type=studio, par exemple) : le filtre suit. État dérivé pendant le rendu,
   // sans effet ni rendu intermédiaire faux.
   const [typeVu, setTypeVu] = useState(typeDemande);
   if (typeVu !== typeDemande) {
     setTypeVu(typeDemande);
+    setEnAttente(null); // gestes pas encore appliqués : ils visaient l'ancienne adresse
     // ?type= retiré parce qu'un autre type vient d'être choisi : on garde ce choix.
     if (typeDemande || filtres.type === typeVu) setFiltres((f) => ({ ...f, type: typeDemande }));
   }
@@ -110,12 +118,6 @@ export function ListingsPage() {
     setFiltresOuverts(false);
     oublierTypeDemande(brouillon.type);
   }
-
-  // Ordinateur : la colonne de filtres s'applique toute seule, 350 ms après le
-  // dernier geste (le curseur du loyer envoie sinon une requête par cran).
-  const [enAttente, setEnAttente] = useState<Partial<FiltresAnnonces> | null>(null);
-  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(minuterie.current), []);
 
   function filtrerEnDirect(patch: Partial<FiltresAnnonces>) {
     const suite = { ...enAttente, ...patch };
@@ -223,7 +225,7 @@ export function ListingsPage() {
         {pc && (
           <aside
             aria-label="Filtres"
-            className="sticky top-[96px] max-h-[calc(100vh-120px)] overflow-y-auto bg-white p-6 flex flex-col gap-6"
+            className="sticky top-[calc(96px+var(--inset-haut))] max-h-[calc(100dvh-120px-var(--inset-haut))] overflow-y-auto bg-white p-6 flex flex-col gap-6"
             style={{ borderRadius: 22, boxShadow: "var(--ombre-douce)" }}
           >
             <div className="flex items-center justify-between gap-3">
@@ -351,7 +353,7 @@ export function ListingsPage() {
       </div>
 
       {/* Panneau de filtres : feuille qui monte du bas */}
-      {filtresOuverts && (
+      {filtresOuverts && !pc && (
         <FeuilleBas
           titre="Filtres"
           onFermer={() => setFiltresOuverts(false)}

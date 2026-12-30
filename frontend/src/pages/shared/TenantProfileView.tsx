@@ -90,7 +90,7 @@ export function TenantProfileView() {
   return (
     <div className="pb-8">
       {/* En-tête */}
-      <div className="pc-page px-4 pt-6 pb-8" style={{ background: "var(--degrade-nuit)" }}>
+      <div className="bande-nuit pc-page px-4 pt-6 pb-8">
         <button
           onClick={() => navigate(-1)}
           className="p-2 -ml-2 mb-4 rounded-lg text-white/70 hover:text-white"

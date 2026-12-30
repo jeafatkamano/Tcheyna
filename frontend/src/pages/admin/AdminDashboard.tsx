@@ -70,7 +70,7 @@ export function AdminDashboard() {
   return (
     <div className="pb-8">
       {/* Statistiques */}
-      <div className="pc-page px-4 pt-6 pb-6 lg:pt-8 lg:pb-10" style={{ background: "var(--degrade-nuit)" }}>
+      <div className="bande-nuit pc-page px-4 pt-6 pb-6 lg:pt-8 lg:pb-10">
         <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
           Back-office Tcheyna
         </h1>

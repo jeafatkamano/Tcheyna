@@ -27,37 +27,29 @@ const ROUGE_ERREUR = "#FCA5A5";
 /** Page plein écran : contenu en haut, `pied` (bouton principal) en bas. */
 export function EcranSombre({ children, pied }: { children: ReactNode; pied?: ReactNode }) {
   const pc = useGrandEcran();
-  if (pc) {
-    return (
-      <div className="min-h-dvh grid grid-cols-2 text-white" style={{ background: DEGRADE_NUIT }}>
-        <VoletMarque />
-        <main className="flex flex-col items-center justify-center px-12 py-12">
-          <div className="w-full max-w-md flex flex-col">
-            {children}
-            {pied && <div className="mt-6">{pied}</div>}
-          </div>
-        </main>
-      </div>
-    );
-  }
+  // Même structure des deux côtés du seuil : tourner une tablette garde le focus
+  // et la saisie en cours.
   return (
     <div
-      className="min-h-dvh flex flex-col px-6 text-white"
+      className={pc ? "min-h-dvh grid grid-cols-2 text-white" : "min-h-dvh flex flex-col px-6 text-white"}
       style={{
         background: DEGRADE_NUIT,
-        paddingTop: "calc(var(--inset-haut) + 12px)",
-        paddingBottom: "calc(var(--inset-bas) + 24px)",
+        paddingTop: pc ? undefined : "calc(var(--inset-haut) + 12px)",
+        paddingBottom: pc ? undefined : "calc(var(--inset-bas) + 24px)",
       }}
     >
-      <div className="w-full max-w-sm mx-auto flex-1 flex flex-col">
-        {children}
-        {pied && (
-          <>
-            <div className="flex-1 min-h-6" />
-            {pied}
-          </>
-        )}
-      </div>
+      {pc && <VoletMarque />}
+      <main className={pc ? "flex flex-col items-center justify-center p-12" : "flex-1 flex flex-col"}>
+        <div className={pc ? "w-full max-w-md flex flex-col" : "w-full max-w-sm mx-auto flex-1 flex flex-col"}>
+          {children}
+          {pied && (
+            <>
+              <div className="flex-1 min-h-6" />
+              {pied}
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

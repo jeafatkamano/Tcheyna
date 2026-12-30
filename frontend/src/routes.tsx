@@ -26,7 +26,7 @@ import { PaiementsPage } from "./pages/PaiementsPage";
 import { MotDePassePage, ParametresPage } from "./pages/ParametresPage";
 import { RecuPage } from "./pages/RecuPage";
 import { RegisterPage } from "./pages/RegisterPage";
-import { DiscussionPage, MessagesPage } from "./pages/shared/MessagesPage";
+import { MessagesPage } from "./pages/shared/MessagesPage";
 import { TenantProfileView } from "./pages/shared/TenantProfileView";
 
 // Pages des espaces locataire, propriétaire, admin et légal : chargées à la
@@ -212,7 +212,6 @@ const ROUTES: RouteObject[] = [
   {
     element: <EspaceProtege />,
     children: [
-      { path: "/messages", Component: MessagesPage, handle: { ...EN_TETE_PROPRE, pleineHauteur: true } },
       { path: "/notifications", Component: NotificationsPage, handle: EN_TETE_PROPRE },
       { path: "/paiements", Component: PaiementsPage, handle: EN_TETE_PROPRE },
       { path: "/paiements/:id", Component: RecuPage, handle: EN_TETE_PROPRE },
@@ -222,12 +221,14 @@ const ROUTES: RouteObject[] = [
     ],
   },
 
-  // Le fil de discussion occupe tout l'écran : pas de coque de navigation.
+  // Messagerie : une seule route pour la liste et la discussion, qui sont côte à
+  // côte sur ordinateur. La page pose elle-même la coque de navigation.
   {
-    path: "/messages/:matchId",
+    path: "/messages/:matchId?",
+    handle: EN_TETE_PROPRE,
     element: (
       <RequireAuth>
-        <DiscussionPage />
+        <MessagesPage />
       </RequireAuth>
     ),
   },

@@ -20,6 +20,4 @@ export function useCoque(): Coque {
 
 export interface PoigneeRoute {
   enTetePropre?: boolean;
-  /** Ordinateur : la page remplit la hauteur de la fenêtre, sans pied de page (messages). */
-  pleineHauteur?: boolean;
 }

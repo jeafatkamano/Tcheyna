@@ -11,13 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Listing, User } from "../api";
 
-const session = vi.hoisted(() => ({ user: null as User | null }));
+const session = vi.hoisted(() => ({ user: null as User | null, chargement: false }));
 const api = vi.hoisted(() => ({ rechercher: vi.fn(), detail: vi.fn(), conversations: vi.fn(), fil: vi.fn() }));
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({
     user: session.user,
-    chargement: false,
+    chargement: session.chargement,
+    connecter: vi.fn(),
     deconnecter: vi.fn(),
     accueilDuRole: () => "/tenant/dashboard",
   }),
@@ -54,9 +55,12 @@ vi.mock("../api", async (original) => {
 });
 
 const { Layout } = await import("./Layout");
+const { EcranSombre } = await import("./FormulaireSombre");
+const { Landing } = await import("../pages/Landing");
+const { PageLegale } = await import("../pages/legal/PageLegale");
 const { ListingsPage } = await import("../pages/tenant/ListingsPage");
 const { ListingDetail } = await import("../pages/ListingDetail");
-const { DiscussionPage } = await import("../pages/shared/MessagesPage");
+const { MessagesPage } = await import("../pages/shared/MessagesPage");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,12 +89,23 @@ let racine: ReturnType<typeof createRoot> | null = null;
 let conteneur: HTMLElement;
 let router: ReturnType<typeof createMemoryRouter>;
 
+let grandEcran = true;
+const abonnes = new Set<() => void>();
+/** La fenêtre passe le seuil de 1024 px (rotation de tablette, redimensionnement). */
+async function passerLeSeuil(grand: boolean) {
+  grandEcran = grand;
+  await act(async () => abonnes.forEach((prevenir) => prevenir()));
+}
+
 beforeEach(() => {
   session.user = LOCATAIRE;
+  session.chargement = false;
+  grandEcran = true;
+  abonnes.clear();
   vi.stubGlobal("matchMedia", (requete: string) => ({
-    matches: requete === "(min-width: 1024px)",
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
+    matches: requete === "(min-width: 1024px)" && grandEcran,
+    addEventListener: (_: string, prevenir: () => void) => abonnes.add(prevenir),
+    removeEventListener: (_: string, prevenir: () => void) => abonnes.delete(prevenir),
   }));
   api.rechercher.mockReset().mockResolvedValue({ listings: [ANNONCE], total: 1 });
   api.detail.mockReset().mockResolvedValue(ANNONCE);
@@ -175,6 +190,23 @@ describe("recherche : colonne de filtres", () => {
     expect(derniere()).toMatchObject({ quartier: "Nongo", type: "maison" });
   });
 
+  it("Louer / Acheter puis Réinitialiser pendant l'attente : rien d'ancien n'est réappliqué", async () => {
+    vi.useFakeTimers();
+    await ouvrir(dansLayout("/tenant/listings", <ListingsPage />), "/tenant/listings");
+    const bouton = (texte: string) => [...conteneur.querySelectorAll("button")].find((b) => b.textContent === texte)!;
+
+    choisir("#f-quartier", "Nongo");
+    act(() => bouton("Acheter").click());
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(derniere()).toMatchObject({ transaction: "vente", quartier: "Nongo" });
+
+    choisir("#f-type", "maison");
+    act(() => bouton("Réinitialiser").click());
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(derniere().type).toBeUndefined();
+    expect(derniere().quartier).toBeUndefined();
+  });
+
   it("arrivé par ?type=studio, choisir un autre type le garde", async () => {
     vi.useFakeTimers();
     await ouvrir(dansLayout("/tenant/listings", <ListingsPage />), "/tenant/listings?type=studio");
@@ -202,34 +234,141 @@ describe("fiche annonce", () => {
 });
 
 describe("messagerie en deux volets", () => {
-  const conversation = (n: number) => ({
+  const conversation = (n: number, nonLus = 2) => ({
     id: `c${n}`,
     match_id: `m${n}`,
     listing: { ...ANNONCE, title: `Bien ${n}` },
     interlocuteur: { id: "autre", role: "landlord", full_name: "Ibrahima Sow" },
     last_message_at: "2026-12-29T10:00:00Z",
-    nb_non_lus: 2,
+    nb_non_lus: nonLus,
+  });
+  const lues = new Set<string>();
+  const ROUTES: RouteObject[] = [
+    { path: "/messages/:matchId?", element: <MessagesPage />, handle: { enTetePropre: true } },
+  ];
+
+  beforeEach(() => {
+    lues.clear();
+    api.conversations.mockReset().mockImplementation(() => {
+      const liste = [1, 2].map((n) => conversation(n, lues.has(`m${n}`) ? 0 : 2));
+      return Promise.resolve({ conversations: liste, non_lus: liste.reduce((t, c) => t + c.nb_non_lus, 0) });
+    });
+    api.fil.mockReset().mockImplementation((id: string) => {
+      lues.add(id); // le serveur marque la discussion lue à son ouverture
+      return Promise.resolve({ ...conversation(Number(id.slice(1))), messages: [] });
+    });
   });
 
-  it("la liste reste à gauche, et un brouillon ne passe pas d'une discussion à l'autre", async () => {
-    api.conversations.mockResolvedValue({ conversations: [conversation(1), conversation(2)], non_lus: 4 });
-    api.fil.mockImplementation((id: string) => Promise.resolve({ ...conversation(Number(id.slice(1))), messages: [] }));
-    await ouvrir([{ path: "/messages/:matchId", element: <DiscussionPage /> }], "/messages/m1");
-
-    const ouverte = () => conteneur.querySelector('main a[aria-current="page"]');
-    expect(ouverte()?.getAttribute("href")).toBe("/messages/m1");
-    expect(ouverte()?.querySelector('[aria-label="2 non lus"]')).toBeNull(); // lue à côté
-    expect(conteneur.querySelector('button[aria-label="Retour aux messages"]')).toBeNull();
-
-    const saisie = () => conteneur.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+  const ouverte = () => conteneur.querySelector('main a[aria-current="page"]');
+  const saisie = () => conteneur.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+  const ouvrirDiscussion = (id: string) =>
+    act(async () => conteneur.querySelector<HTMLAnchorElement>(`main a[href="/messages/${id}"]`)!.click());
+  const ecrire = (texte: string) =>
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(saisie(), "Pour Ibrahima");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(saisie(), texte);
       saisie().dispatchEvent(new Event("input", { bubbles: true }));
     });
+
+  it("/messages : invite à choisir ; ouvrir une discussion garde la liste en place", async () => {
+    await ouvrir(ROUTES, "/messages");
+    expect(conteneur.textContent).toContain("Choisissez une discussion");
+    const lien = conteneur.querySelector('main a[href="/messages/m1"]');
+
+    await ouvrirDiscussion("m1");
+    expect(conteneur.querySelector('main a[href="/messages/m1"]')).toBe(lien); // même élément : liste non remontée
+    expect(ouverte()?.getAttribute("href")).toBe("/messages/m1");
+    expect(saisie()).not.toBeNull();
+    expect(conteneur.querySelector('button[aria-label="Retour aux messages"]')).toBeNull();
+  });
+
+  it("une discussion lue le reste dans la liste, et un brouillon ne passe pas à la suivante", async () => {
+    await ouvrir(ROUTES, "/messages/m1");
+    expect(conteneur.textContent).toContain("2 messages non lus"); // m2 seulement
+    ecrire("Pour Ibrahima");
     expect(saisie().value).toBe("Pour Ibrahima");
 
-    await act(async () => conteneur.querySelector<HTMLAnchorElement>('a[href="/messages/m2"]')!.click());
+    await ouvrirDiscussion("m2");
     expect(ouverte()?.getAttribute("href")).toBe("/messages/m2");
     expect(saisie().value).toBe("");
+    expect(conteneur.querySelector('main [aria-label="2 non lus"]')).toBeNull();
+    expect(conteneur.textContent).toContain("Vos échanges avec les propriétaires");
+  });
+
+  it("passer le seuil de 1024 px garde le brouillon", async () => {
+    await ouvrir(ROUTES, "/messages/m1");
+    ecrire("Je suis disponible lundi");
+    await passerLeSeuil(false);
+    expect(conteneur.querySelector('button[aria-label="Retour aux messages"]')).not.toBeNull();
+    expect(saisie().value).toBe("Je suis disponible lundi");
+    await passerLeSeuil(true);
+    expect(saisie().value).toBe("Je suis disponible lundi");
+  });
+
+  it("téléphone : /messages garde la barre du bas", async () => {
+    grandEcran = false;
+    await ouvrir(ROUTES, "/messages");
+    expect(conteneur.querySelector('nav[aria-label="Navigation principale"] .bouton-action')).not.toBeNull();
+    expect(conteneur.querySelector("h1")?.textContent).toBe("Messages");
+    expect(conteneur.textContent).not.toContain("Choisissez une discussion");
+  });
+});
+
+describe("pages publiques", () => {
+  it("accueil : ancres et connexion ; rien tant que la session n'est pas vérifiée", async () => {
+    session.user = null;
+    session.chargement = true;
+    await ouvrir([{ path: "/", element: <Landing /> }], "/");
+    expect(conteneur.querySelector('header a[href="/login"]')).toBeNull();
+    act(() => racine?.unmount());
+
+    session.chargement = false;
+    await ouvrir([{ path: "/", element: <Landing /> }], "/");
+    expect(conteneur.querySelectorAll("h1")).toHaveLength(1);
+    expect(conteneur.querySelector('header a[href="/login"]')).not.toBeNull();
+    for (const ancre of ["comment", "passeport", "garanties"]) {
+      expect(conteneur.querySelector(`header a[href="#${ancre}"]`)).not.toBeNull();
+      expect(conteneur.querySelector(`section#${ancre}`)).not.toBeNull();
+    }
+  });
+
+  it("formulaire d'accès : volet de marque en plus, la saisie survit au passage du seuil", async () => {
+    await ouvrir(
+      [
+        {
+          path: "/",
+          element: (
+            <EcranSombre>
+              <input id="essai" />
+            </EcranSombre>
+          ),
+        },
+      ],
+      "/",
+    );
+    const champ = conteneur.querySelector<HTMLInputElement>("#essai")!;
+    champ.focus();
+    expect(conteneur.querySelector("aside img")).not.toBeNull();
+    await passerLeSeuil(false);
+    expect(conteneur.querySelector("aside")).toBeNull();
+    expect(conteneur.querySelector("#essai")).toBe(champ);
+    expect(document.activeElement).toBe(champ);
+  });
+
+  it("page légale : barre et pied du site", async () => {
+    await ouvrir(
+      [
+        {
+          path: "/",
+          element: (
+            <PageLegale titre="CGU" sousTitre="Texte">
+              Contenu
+            </PageLegale>
+          ),
+        },
+      ],
+      "/",
+    );
+    expect(conteneur.querySelector('header a[href="/parametres"]')).not.toBeNull();
+    expect(conteneur.querySelector('footer a[href="/legal/mentions"]')).not.toBeNull();
   });
 });
