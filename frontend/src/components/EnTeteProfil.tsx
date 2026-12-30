@@ -1,34 +1,16 @@
 /**
  * EnTeteProfil.tsx — En-tête des pages de profil (maquette Profil, lot 3.15b) :
- * titre, bouton du menu, avatar (téléversable), nom, badge de niveau et barre
+ * retour vers Paramètres, titre, avatar (téléversable), nom, badge de niveau et barre
  * des quatre niveaux du Passeport. Partagé par le profil du locataire et
  * celui du propriétaire.
  */
-import { Settings } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { BadgeVerification } from "./BadgeVerification";
-import { useCoque } from "./coque";
-import { BoutonNotifications, EnTetePage } from "./EnTetePage";
+import { BoutonNotifications, BoutonRetour, EnTetePage } from "./EnTetePage";
 import { TeleversementAvatar } from "./TeleversementAvatar";
 
 const NB_NIVEAUX = 4;
-
-/** Ouvre le menu latéral (favoris, paiements, paramètres, déconnexion). */
-function BoutonMenu() {
-  const { ouvrirMenu } = useCoque();
-  if (!ouvrirMenu) return null;
-  return (
-    <button
-      type="button"
-      onClick={ouvrirMenu}
-      aria-label="Ouvrir le menu"
-      className="w-11 h-11 -mr-2 shrink-0 flex items-center justify-center rounded-full text-white"
-    >
-      <Settings size={22} aria-hidden="true" />
-    </button>
-  );
-}
 
 /** Barre des quatre niveaux : un segment orange par niveau atteint. */
 export function BarreNiveaux({ niveau }: { niveau: number }) {
@@ -61,17 +43,13 @@ interface Props {
 export function EnTeteProfil({ titre, nom, detail, niveau, aDroite, avecBarre = false }: Props) {
   return (
     <EnTetePage
+      gauche={<BoutonRetour repli="/parametres" />}
       titre={
         <h1 className="m-0 font-extrabold truncate" style={{ fontSize: 20 }}>
           {titre}
         </h1>
       }
-      droite={
-        <div className="flex items-center gap-1">
-          <BoutonNotifications />
-          <BoutonMenu />
-        </div>
-      }
+      droite={<BoutonNotifications />}
     >
       <div className="flex items-center gap-3.5">
         <TeleversementAvatar taille={60} surFonce />

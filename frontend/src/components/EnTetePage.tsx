@@ -6,10 +6,12 @@
  * (--inset-haut). `chevauchement` agrandit le bas pour qu'une carte remonte
  * dessus (marge négative côté page), `arrondi` arrondit les coins du bas.
  */
-import { Bell } from "lucide-react";
+import { ArrowLeft, Bell } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { useRetour } from "../hooks/useRetour";
+import { transitionPage } from "../lib/transitions";
 import { Avatar } from "./Avatar";
 import { useCoque } from "./coque";
 
@@ -83,18 +85,33 @@ export function BoutonNotifications() {
   );
 }
 
-/** Avatar de l'utilisateur : ouvre le menu latéral (favoris, paiements, déconnexion). */
-export function BoutonMenuAvatar({ nom, url }: { nom?: string | null; url?: string | null }) {
-  const { ouvrirMenu } = useCoque();
-  const avatar = (
-    <span className="block rounded-full" style={{ boxShadow: "0 0 0 2px rgba(255,255,255,0.3)" }}>
-      <Avatar nom={nom} url={url} taille={44} forme="rond" fond="#F97316" />
-    </span>
-  );
-  if (!ouvrirMenu) return avatar;
+/** Avatar de l'utilisateur : ouvre la page Paramètres. */
+export function BoutonCompte({ nom, url, taille = 44 }: { nom?: string | null; url?: string | null; taille?: number }) {
   return (
-    <button type="button" onClick={ouvrirMenu} aria-label="Ouvrir le menu" className="appui shrink-0 rounded-full">
-      {avatar}
+    <Link
+      to="/parametres"
+      viewTransition={transitionPage()}
+      aria-label="Mon compte et paramètres"
+      className="appui w-11 h-11 shrink-0 rounded-full flex items-center justify-center"
+    >
+      <span className="block rounded-full" style={{ boxShadow: "0 0 0 2px rgba(255,255,255,0.3)" }}>
+        <Avatar nom={nom} url={url} taille={taille} forme="rond" fond="#F97316" />
+      </span>
+    </Link>
+  );
+}
+
+/** Flèche retour des pages secondaires (voir `useRetour` pour `repli`). */
+export function BoutonRetour({ repli }: { repli: string }) {
+  const retour = useRetour(repli);
+  return (
+    <button
+      type="button"
+      onClick={retour}
+      aria-label="Retour"
+      className="appui w-11 h-11 -ml-2 shrink-0 rounded-full flex items-center justify-center text-white"
+    >
+      <ArrowLeft size={22} aria-hidden="true" />
     </button>
   );
 }

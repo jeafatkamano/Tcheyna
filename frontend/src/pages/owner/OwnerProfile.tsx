@@ -1,11 +1,8 @@
-import { LogOut, Mail, MapPin, Phone, Star, Users } from "lucide-react";
+import { Mail, MapPin, Phone, Star, Users } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 
 import { avisAPI, usersAPI } from "../../api";
 import { VerificationSteps } from "../../components/BadgeVerification";
-import { ChangementMotDePasse } from "../../components/ChangementMotDePasse";
-import { LiensLegaux } from "../../components/LiensLegaux";
 import { EnTeteProfil } from "../../components/EnTeteProfil";
 import { MessageErreur, MessageSucces } from "../../components/Etats";
 import { PhoneVerification } from "../../components/PhoneVerification";
@@ -19,8 +16,7 @@ const CHAMP = "w-full px-4 py-3 rounded-xl outline-none";
 const STYLE_CHAMP = { background: "white", border: "1.5px solid #E2E8F0", fontSize: "15px" };
 
 export function OwnerProfile() {
-  const navigate = useNavigate();
-  const { user, deconnecter, rafraichir } = useAuth();
+  const { user, rafraichir } = useAuth();
   const [succes, setSucces] = useState<string | null>(null);
 
   const geo = useGeo(user?.pays ?? "Guinée", user?.ville ?? "Conakry");
@@ -265,24 +261,6 @@ export function OwnerProfile() {
             label="Membre depuis"
             valeur={formatRelatif(user?.created_at) || "—"}
           />
-
-          <div className="pt-4 mt-2 border-t border-gray-100">
-            <ChangementMotDePasse />
-          </div>
-
-          <button
-            onClick={() => {
-              deconnecter();
-              navigate("/");
-            }}
-            className="w-full mt-2 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2"
-            style={{ background: "#FEE2E2", color: "#DC2626" }}
-          >
-            <LogOut size={17} />
-            Se déconnecter
-          </button>
-
-          <LiensLegaux />
         </div>
       </div>
     </div>

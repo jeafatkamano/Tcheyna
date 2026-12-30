@@ -13,6 +13,7 @@ import {
 } from "../../api";
 import { BadgeProprietaireVerifie } from "../../components/BadgeVerification";
 import { ConclusionLocation } from "../../components/ConclusionLocation";
+import { BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide, MessageErreur, SqueletteCartes } from "../../components/Etats";
 import { useAction, useApi } from "../../hooks/useApi";
 import { STATUTS_CANDIDATURE } from "../../lib/statutsCandidature";
@@ -55,14 +56,12 @@ export function TenantMatches() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-5" style={{ background: "#1E3A5F" }}>
-        <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
-          Mes candidatures
-        </h1>
-        <p className="text-white/60 text-sm">Le suivi de vos dossiers déposés</p>
-
+      <EnTetePage arrondi titre="Mes candidatures" droite={<BoutonNotifications />}>
+        <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
+          Le suivi de vos dossiers déposés
+        </p>
         {stats && (
-          <div className="grid grid-cols-4 gap-2 mt-5">
+          <div className="grid grid-cols-4 gap-2">
             {[
               { label: "Total", valeur: stats.total },
               { label: "En attente", valeur: stats.en_attente },
@@ -71,34 +70,38 @@ export function TenantMatches() {
             ].map((s) => (
               <div
                 key={s.label}
-                className="rounded-xl p-3 text-center"
+                className="rounded-xl px-1 py-3 text-center"
                 style={{ background: "rgba(255,255,255,0.08)" }}
               >
-                <span className="text-white font-bold text-xl block">{s.valeur}</span>
-                <span className="text-white/50 text-xs leading-tight">{s.label}</span>
+                <span className="font-bold text-xl block">{s.valeur}</span>
+                <span className="block text-white/80 leading-tight" style={{ fontSize: 11 }}>{s.label}</span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </EnTetePage>
 
-      <div
-        className="flex gap-2 px-4 py-3 overflow-x-auto"
-        style={{ background: "#1E3A5F", borderBottom: "1px solid rgba(255,255,255,0.1)" }}
-      >
-        {FILTRES.map((f) => (
-          <button
-            key={f.label}
-            onClick={() => setFiltre(f.valeur)}
-            className="px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all"
-            style={{
-              background: filtre === f.valeur ? "#F97316" : "rgba(255,255,255,0.12)",
-              color: filtre === f.valeur ? "white" : "rgba(255,255,255,0.6)",
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div role="group" aria-label="Filtrer les candidatures" className="flex gap-2 px-4 pt-4 pb-3 overflow-x-auto">
+        {FILTRES.map((f) => {
+          const actif = filtre === f.valeur;
+          return (
+            <button
+              key={f.label}
+              type="button"
+              onClick={() => setFiltre(f.valeur)}
+              aria-pressed={actif}
+              className="appui min-h-11 px-4 rounded-full font-semibold whitespace-nowrap shrink-0"
+              style={{
+                fontSize: 13,
+                background: actif ? "#0F2040" : "white",
+                color: actif ? "white" : "#475569",
+                boxShadow: actif ? "none" : "var(--ombre-douce)",
+              }}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Avis en attente : rappel discret mais visible */}

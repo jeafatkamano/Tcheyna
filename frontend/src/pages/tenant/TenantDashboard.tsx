@@ -2,7 +2,7 @@
  * TenantDashboard.tsx — Accueil du locataire (maquette Accueil, lot 3.15a).
  *
  * Refonte « photos en grand » (maquette validée le 23/12/2026) : en-tête bleu
- * nuit arrondi (avatar qui ouvre le menu, « Bonjour, <prénom> ! », cloche),
+ * nuit arrondi (avatar qui ouvre Paramètres, « Bonjour, <prénom> ! », cloche),
  * « Où voulez-vous habiter ? » et la barre de recherche ; puis les types de
  * bien, le score de dossier, l'alerte du numéro à vérifier, et « Pour vous »
  * en grille de deux colonnes.
@@ -12,7 +12,7 @@ import { Link } from "react-router";
 
 import { favorisAPI, listingsAPI, passportAPI, type Listing } from "../../api";
 import { BadgeVerification } from "../../components/BadgeVerification";
-import { BoutonMenuAvatar, BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
+import { BoutonCompte, BoutonNotifications, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide } from "../../components/Etats";
 import { ListingCard } from "../../components/ListingCard";
 import { useAuth } from "../../context/AuthContext";
@@ -86,7 +86,7 @@ export function TenantDashboard() {
     <div className="pb-6">
       <EnTetePage
         arrondi
-        gauche={<BoutonMenuAvatar nom={user?.full_name} url={user?.avatar_url} />}
+        gauche={<BoutonCompte nom={user?.full_name} url={user?.avatar_url} />}
         titre={
           <p className="m-0 truncate" style={{ fontSize: 14, color: "rgba(255,255,255,0.85)" }}>
             Bonjour, {prenom} !

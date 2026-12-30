@@ -1,6 +1,6 @@
 /**
- * fermables.ts — Éléments ouverts par-dessus la page (feuille du bas, menu
- * latéral) que le bouton retour d'Android ferme d'abord (lot 3.16).
+ * fermables.ts — Éléments ouverts par-dessus la page (feuille du
+ * bas) que le bouton retour d'Android ferme d'abord (lot 3.16).
  *
  * Chaque élément s'inscrit à l'ouverture et se retire à la fermeture ; le
  * bouton retour ferme le dernier ouvert au lieu de changer de page.

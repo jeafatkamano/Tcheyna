@@ -4,10 +4,11 @@
  * La traçabilité promise dans le business plan : les deux parties d'une mise en
  * relation peuvent consulter le même reçu.
  */
-import { ArrowLeft, CheckCircle, Clock, RefreshCw, RotateCcw, XCircle } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router";
+import { CheckCircle, Clock, RefreshCw, RotateCcw, XCircle } from "lucide-react";
+import { Link, useParams } from "react-router";
 
 import { paiementsAPI, urlFichier, type Payment } from "../api";
+import { BoutonRetour, EnTetePage } from "../components/EnTetePage";
 import { Chargement, Erreur, MessageErreur } from "../components/Etats";
 import { useAction, useApi } from "../hooks/useApi";
 import { vibrerLegerement } from "../lib/vibration";
@@ -40,23 +41,27 @@ const METHODES: Record<string, string> = {
 
 export function RecuPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
 
   const recu = useApi(() => paiementsAPI.recu(id!), [id], { actif: Boolean(id) });
   const verification = useAction(paiementsAPI.verifier);
 
-  if (recu.chargement) return <Chargement texte="Chargement du reçu…" />;
+  const entete = <EnTetePage arrondi gauche={<BoutonRetour repli="/paiements" />} titre="Reçu de paiement" />;
+
+  if (recu.chargement) {
+    return (
+      <>
+        {entete}
+        <Chargement texte="Chargement du reçu…" />
+      </>
+    );
+  }
 
   if (recu.erreur || !recu.data) {
     return (
-      <div className="min-h-screen flex flex-col" style={{ background: "#F0F4FA" }}>
-        <div className="px-4 pt-6">
-          <button onClick={() => navigate(-1)} className="p-2 -ml-2" style={{ color: "#1E3A5F" }}>
-            <ArrowLeft size={20} />
-          </button>
-        </div>
+      <>
+        {entete}
         <Erreur message={recu.erreur ?? "Reçu introuvable"} onReessayer={recu.recharger} />
-      </div>
+      </>
     );
   }
 
@@ -66,16 +71,7 @@ export function RecuPage() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-5" style={{ background: "#1E3A5F" }}>
-        <div className="flex items-center gap-3">
-          <Link to="/paiements" className="p-2 -ml-2 rounded-lg text-white/70 hover:text-white">
-            <ArrowLeft size={20} />
-          </Link>
-          <h1 className="text-white font-bold" style={{ fontSize: "19px" }}>
-            Reçu de paiement
-          </h1>
-        </div>
-      </div>
+      {entete}
 
       <div className="px-4 pt-5 space-y-5 max-w-lg mx-auto">
         {/* Statut */}

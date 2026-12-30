@@ -8,6 +8,7 @@ import { ChevronRight, Clock, Receipt, Wallet } from "lucide-react";
 import { Link } from "react-router";
 
 import { paiementsAPI, type Payment } from "../api";
+import { BoutonRetour, EnTetePage } from "../components/EnTetePage";
 import { Erreur, ListeVide, SqueletteCartes } from "../components/Etats";
 import { useAuth } from "../context/AuthContext";
 import { useApi } from "../hooks/useApi";
@@ -35,14 +36,12 @@ export function PaiementsPage() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-6" style={{ background: "#1E3A5F" }}>
-        <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
-          Mes paiements
-        </h1>
-        <p className="text-white/60 text-sm">Historique et reçus numériques</p>
-
+      <EnTetePage arrondi gauche={<BoutonRetour repli="/parametres" />} titre="Mes paiements">
+        <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
+          Historique et reçus numériques
+        </p>
         {paiements.data && paiements.data.total > 0 && (
-          <div className="mt-5 rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.08)" }}>
+          <div className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.08)" }}>
             <div className="flex items-center gap-3">
               <div
                 className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -59,7 +58,7 @@ export function PaiementsPage() {
             </div>
           </div>
         )}
-      </div>
+      </EnTetePage>
 
       <div className="px-4 pt-5 space-y-5">
         {/* Retour d'opérateur : le paiement existe mais n'est pas encore confirmé.

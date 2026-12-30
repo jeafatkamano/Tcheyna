@@ -27,7 +27,7 @@ vi.mock("../api", async (original) => {
 });
 
 const { CoqueContext } = await import("./coque");
-const { BoutonMenuAvatar, BoutonNotifications, EnTetePage } = await import("./EnTetePage");
+const { BoutonCompte, BoutonNotifications, EnTetePage } = await import("./EnTetePage");
 const { FeuilleBas } = await import("./FeuilleBas");
 const { Layout } = await import("./Layout");
 const { ListingCard } = await import("./ListingCard");
@@ -90,19 +90,17 @@ describe("EnTetePage", () => {
     expect(entete.style.borderRadius).toMatch(/28px 28px$/);
   });
 
-  it("cloche et avatar : compteur annoncé, menu ouvert par l'avatar", () => {
-    const ouvrirMenu = vi.fn();
+  it("cloche et avatar : compteur annoncé, Paramètres ouverts par l'avatar", () => {
     const c = rendre(
-      <CoqueContext.Provider value={{ ouvrirMenu, notifsNonLues: 2, messagesNonLus: 0 }}>
-        <BoutonMenuAvatar nom="Aminata Diallo" />
+      <CoqueContext.Provider value={{ notifsNonLues: 2, messagesNonLus: 0 }}>
+        <BoutonCompte nom="Aminata Diallo" />
         <BoutonNotifications />
       </CoqueContext.Provider>,
     );
     expect(c.querySelector('a[href="/notifications"]')?.getAttribute("aria-label")).toBe(
       "Notifications (2 non lues)",
     );
-    act(() => c.querySelector<HTMLButtonElement>('button[aria-label="Ouvrir le menu"]')!.click());
-    expect(ouvrirMenu).toHaveBeenCalledOnce();
+    expect(c.querySelector('a[href="/parametres"]')?.getAttribute("aria-label")).toBe("Mon compte et paramètres");
   });
 });
 
@@ -249,21 +247,21 @@ describe("ListingCard", () => {
 });
 
 describe("Layout", () => {
-  async function ouvrirLayout(enTetePropre: boolean) {
+  async function ouvrirLayout(enTetePropre: boolean, chemin = "/tenant/dashboard") {
     const router = createMemoryRouter(
       [
         {
           element: <Layout />,
           children: [
             {
-              path: "/tenant/dashboard",
+              path: chemin,
               handle: enTetePropre ? { enTetePropre: true } : undefined,
               element: <Outlet />,
             },
           ],
         },
       ],
-      { initialEntries: ["/tenant/dashboard"] },
+      { initialEntries: [chemin] },
     );
     conteneur = document.createElement("div");
     document.body.appendChild(conteneur);
@@ -271,16 +269,10 @@ describe("Layout", () => {
     await act(async () => racine!.render(<RouterProvider router={router} />));
   }
 
-  it("menu latéral ouvert : le bouton retour d'Android le ferme d'abord (lot 3.16)", async () => {
-    const { fermerDernier } = await import("../lib/fermables");
+  it("pas de menu latéral : l'avatar de la barre haute ouvre Paramètres", async () => {
     await ouvrirLayout(false);
-    act(() => conteneur.querySelector<HTMLButtonElement>('button[aria-label="Ouvrir le menu"]')!.click());
-    expect(conteneur.querySelector('button[aria-label="Fermer le menu"]')).not.toBeNull();
-    act(() => {
-      expect(fermerDernier()).toBe(true);
-    });
-    expect(conteneur.querySelector('button[aria-label="Fermer le menu"]')).toBeNull();
-    expect(fermerDernier()).toBe(false);
+    expect(conteneur.querySelector('button[aria-label="Ouvrir le menu"]')).toBeNull();
+    expect(conteneur.querySelector('header a[href="/parametres"]')).not.toBeNull();
   });
 
   it("navigation du bas : l'action principale au centre, en rond orange, nommée pour les lecteurs d'écran", async () => {
@@ -291,7 +283,7 @@ describe("Layout", () => {
       "/tenant/matches",
       "/tenant/listings",
       "/messages",
-      "/tenant/profile",
+      "/parametres",
     ]);
     const central = liens[2];
     expect(central.getAttribute("aria-label")).toBe("Annonces");
@@ -303,6 +295,15 @@ describe("Layout", () => {
     expect(central.style.outlineStyle).toBe("none");
     expect(central.parentElement?.querySelector("[data-point-actif]")?.getAttribute("data-point-actif")).toBe("non");
   });
+
+  it.each(["/parametres", "/parametres/mot-de-passe", "/tenant/profile", "/tenant/favoris", "/paiements"])(
+    "%s : l'onglet Profil reste l'onglet actif",
+    async (chemin) => {
+      await ouvrirLayout(true, chemin);
+      const actifs = conteneur.querySelectorAll('nav[aria-label="Navigation principale"] a[aria-current="page"]');
+      expect([...actifs].map((a) => a.getAttribute("href"))).toEqual(["/parametres"]);
+    },
+  );
 
   it("barre haute affichée par défaut, masquée quand la page a son propre en-tête", async () => {
     await ouvrirLayout(false);

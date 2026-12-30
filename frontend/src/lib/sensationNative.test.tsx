@@ -1,6 +1,6 @@
 /**
  * Sensation d'application native (lot 3.16) : classe `app-native` dans
- * l'application seulement, bouton retour d'Android (feuille ou menu fermé
+ * l'application seulement, bouton retour d'Android (feuille fermée
  * d'abord, écrans de départ qui ferment l'appli), vibration, transitions.
  */
 import { act } from "react";
@@ -90,12 +90,12 @@ describe("bouton retour d'Android", () => {
     expect(a.quitter).toHaveBeenCalledOnce();
   });
 
-  it("une feuille du bas ou le menu ouvert se ferme d'abord, même sur un écran de départ", () => {
-    const fermerMenu = vi.fn();
-    const desinscrire = enregistrerFermable(fermerMenu);
+  it("une feuille du bas ouverte se ferme d'abord, même sur un écran de départ", () => {
+    const fermerFeuille = vi.fn();
+    const desinscrire = enregistrerFermable(fermerFeuille);
     const a = actions();
     expect(retourAndroid("/tenant/dashboard", true, a)).toBe("ferme");
-    expect(fermerMenu).toHaveBeenCalledOnce();
+    expect(fermerFeuille).toHaveBeenCalledOnce();
     expect(a.quitter).not.toHaveBeenCalled();
     desinscrire();
     expect(retourAndroid("/tenant/dashboard", true, a)).toBe("quitte");
