@@ -14,8 +14,10 @@ import { ArrowRight, Home, MapPin, ShieldCheck, Star, Users } from "lucide-react
 import { Link } from "react-router";
 
 import { useAuth } from "../context/AuthContext";
+import { useGrandEcran } from "../hooks/useGrandEcran";
 import { formatMontantCourt } from "../lib/format";
 import { BadgeCertifie } from "./BadgeVerification";
+import { HeroPC } from "./HeroPC";
 
 // `?no-inline` : sous 4 Ko, Vite inclurait l'image en base64 dans le JS.
 import appartementAvif1x from "../assets/hero/appartement-256.avif?no-inline";
@@ -41,7 +43,7 @@ const CASCADE_MS = 60;
 const PHOTO = {
   largeur: 256,
   hauteur: 160,
-  sizes: "(min-width: 768px) 315px, 256px",
+  sizes: "(min-width: 1024px) 363px, (min-width: 768px) 315px, 256px",
 } as const;
 
 const LIGNES_TITRE = [
@@ -117,6 +119,21 @@ const delai = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
 export function Hero() {
   const { user, accueilDuRole } = useAuth();
+  const pc = useGrandEcran();
+
+  if (pc) {
+    return (
+      <HeroPC connecte={Boolean(user)}>
+        <ul className="m-0 p-0 list-none grid grid-cols-3 gap-6">
+          {VITRINE.map((logement) => (
+            <li key={logement.titre}>
+              <CarteVitrine logement={logement} />
+            </li>
+          ))}
+        </ul>
+      </HeroPC>
+    );
+  }
 
   return (
     <section
@@ -184,8 +201,7 @@ export function Hero() {
           </h1>
 
           <p className="mx-auto mb-8 max-w-md text-base leading-relaxed text-pretty text-white/70">
-            Annonces certifiées sur pièces, locataires vérifiés, messagerie intégrée. Vous
-            visitez l'esprit tranquille.
+            Annonces certifiées sur pièces, locataires vérifiés, messagerie intégrée. Vous visitez l'esprit tranquille.
           </p>
 
           <div className="mx-auto flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">

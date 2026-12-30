@@ -60,18 +60,14 @@ export function TenantDashboard() {
     // Optimiste : le cœur réagit immédiatement, on corrige si l'API refuse.
     recommandations.muter((precedent) => ({
       ...precedent,
-      listings: precedent.listings.map((l) =>
-        l.id === listing.id ? { ...l, is_favorite: !l.is_favorite } : l,
-      ),
+      listings: precedent.listings.map((l) => (l.id === listing.id ? { ...l, is_favorite: !l.is_favorite } : l)),
     }));
     try {
       await (listing.is_favorite ? favorisAPI.retirer(listing.id) : favorisAPI.ajouter(listing.id));
     } catch {
       recommandations.muter((precedent) => ({
         ...precedent,
-        listings: precedent.listings.map((l) =>
-          l.id === listing.id ? { ...l, is_favorite: listing.is_favorite } : l,
-        ),
+        listings: precedent.listings.map((l) => (l.id === listing.id ? { ...l, is_favorite: listing.is_favorite } : l)),
       }));
     }
   }
@@ -94,14 +90,17 @@ export function TenantDashboard() {
         }
         droite={<BoutonNotifications />}
       >
-        <h1 className="m-0 font-extrabold" style={{ fontSize: 28, lineHeight: 1.18, letterSpacing: "-0.4px" }}>
-          Où voulez-vous <br />
+        <h1
+          className="m-0 font-extrabold text-[28px] lg:text-[38px]"
+          style={{ lineHeight: 1.18, letterSpacing: "-0.4px" }}
+        >
+          Où voulez-vous <br className="lg:hidden" />
           habiter ?
         </h1>
         <Link
           to="/tenant/listings"
           viewTransition={transitionPage()}
-          className="appui h-[52px] flex items-center justify-between bg-white no-underline"
+          className="appui h-[52px] lg:h-[60px] lg:max-w-2xl flex items-center justify-between bg-white no-underline"
           style={{ borderRadius: 16, padding: "0 7px 0 18px" }}
         >
           <span style={{ fontSize: 14, color: "#64748B" }}>Cherchez un quartier : Kipé, Nongo…</span>
@@ -114,14 +113,15 @@ export function TenantDashboard() {
         </Link>
       </EnTetePage>
 
-      <div className="px-5 pt-5 flex flex-col gap-4">
+      {/* Ordinateur : annonces à gauche, dossier du locataire à droite */}
+      <div className="pc-page px-5 pt-5 lg:pt-8 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-8 lg:gap-y-6">
         {/* Type de bien : raccourcis vers la recherche filtrée */}
         <section aria-labelledby="types-bien" className="motion-safe:animate-monte" style={{ animationDelay: "60ms" }}>
           <h2 id="types-bien" className="m-0 mb-3 font-extrabold" style={{ fontSize: 17, color: "#1E293B" }}>
             Type de bien
           </h2>
           <div
-            className="flex gap-2.5 -mr-5 pr-5 pb-1 overflow-x-auto [&::-webkit-scrollbar]:hidden"
+            className="flex gap-2.5 -mr-5 pr-5 pb-1 overflow-x-auto lg:mr-0 lg:pr-0 lg:overflow-visible [&::-webkit-scrollbar]:hidden"
             style={{ scrollbarWidth: "none" }}
           >
             {TYPES_RAPIDES.map((t) => (
@@ -130,7 +130,13 @@ export function TenantDashboard() {
                 to={`/tenant/listings?type=${t.valeur}`}
                 viewTransition={transitionPage()}
                 className="appui shrink-0 h-[46px] inline-flex items-center gap-2 bg-white font-bold no-underline"
-                style={{ padding: "0 14px 0 6px", borderRadius: 14, boxShadow: "var(--ombre-douce)", fontSize: 13, color: "#0F2040" }}
+                style={{
+                  padding: "0 14px 0 6px",
+                  borderRadius: 14,
+                  boxShadow: "var(--ombre-douce)",
+                  fontSize: 13,
+                  color: "#0F2040",
+                }}
               >
                 <span
                   className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center"
@@ -144,64 +150,72 @@ export function TenantDashboard() {
           </div>
         </section>
 
-        {/* Score de dossier et prochaine étape */}
-        <Link
-          to="/tenant/profile"
-          className="appui flex items-center gap-4 bg-white no-underline motion-safe:animate-monte"
-          style={{ padding: 16, borderRadius: 22, boxShadow: "var(--ombre-douce)", color: "#1E293B", animationDelay: "110ms" }}
-        >
-          <AnneauScore score={score} />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="m-0 font-extrabold" style={{ fontSize: 15, color: "#1E3A5F" }}>
-                Score de dossier
-              </p>
-              <BadgeVerification level={niveau} size="sm" />
-            </div>
-            {prochaineEtape ? (
-              <>
-                <p className="m-0 mt-1" style={{ fontSize: 13, lineHeight: 1.4, color: TEXTE_SECONDAIRE }}>
-                  Prochaine étape : {prochaineEtape.titre}
-                </p>
-                <p className="m-0 mt-1.5 font-bold" style={{ fontSize: 13, color: "#C2410C" }}>
-                  Compléter mon dossier →
-                </p>
-              </>
-            ) : (
-              <p className="m-0 mt-1" style={{ fontSize: 13, lineHeight: 1.4, color: TEXTE_SECONDAIRE }}>
-                Dossier complet. Vous êtes prioritaire auprès des propriétaires.
-              </p>
-            )}
-          </div>
-        </Link>
-
-        {/* Alerte si le téléphone n'est pas vérifié */}
-        {niveau === 0 && (
+        <div className="flex flex-col gap-4">
+          {/* Score de dossier et prochaine étape */}
           <Link
             to="/tenant/profile"
-            className="appui flex items-center gap-3 no-underline"
-            style={{ padding: 16, borderRadius: 18, background: "#FFF7ED", border: "1.5px solid #FED7AA" }}
+            className="appui flex items-center gap-4 bg-white no-underline motion-safe:animate-monte"
+            style={{
+              padding: 16,
+              borderRadius: 22,
+              boxShadow: "var(--ombre-douce)",
+              color: "#1E293B",
+              animationDelay: "110ms",
+            }}
           >
-            <span
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: "#FFEDD5" }}
-            >
-              <ShieldAlert size={20} style={{ color: "#C2410C" }} aria-hidden="true" />
-            </span>
-            <span className="grow min-w-0">
-              <span className="block font-bold" style={{ fontSize: 14, color: "#9A3412" }}>
-                Vérifiez votre numéro de téléphone
-              </span>
-              <span className="block" style={{ fontSize: 12, color: "#C2410C" }}>
-                Indispensable pour candidater aux annonces.
-              </span>
-            </span>
-            <ChevronRight size={18} style={{ color: "#C2410C", flexShrink: 0 }} aria-hidden="true" />
+            <AnneauScore score={score} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="m-0 font-extrabold" style={{ fontSize: 15, color: "#1E3A5F" }}>
+                  Score de dossier
+                </p>
+                <BadgeVerification level={niveau} size="sm" />
+              </div>
+              {prochaineEtape ? (
+                <>
+                  <p className="m-0 mt-1" style={{ fontSize: 13, lineHeight: 1.4, color: TEXTE_SECONDAIRE }}>
+                    Prochaine étape : {prochaineEtape.titre}
+                  </p>
+                  <p className="m-0 mt-1.5 font-bold" style={{ fontSize: 13, color: "#C2410C" }}>
+                    Compléter mon dossier →
+                  </p>
+                </>
+              ) : (
+                <p className="m-0 mt-1" style={{ fontSize: 13, lineHeight: 1.4, color: TEXTE_SECONDAIRE }}>
+                  Dossier complet. Vous êtes prioritaire auprès des propriétaires.
+                </p>
+              )}
+            </div>
           </Link>
-        )}
 
-        {/* Recommandations : deux colonnes, comme la maquette */}
-        <section aria-labelledby="pour-vous" className="flex flex-col gap-3">
+          {/* Alerte si le téléphone n'est pas vérifié */}
+          {niveau === 0 && (
+            <Link
+              to="/tenant/profile"
+              className="appui flex items-center gap-3 no-underline"
+              style={{ padding: 16, borderRadius: 18, background: "#FFF7ED", border: "1.5px solid #FED7AA" }}
+            >
+              <span
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                style={{ background: "#FFEDD5" }}
+              >
+                <ShieldAlert size={20} style={{ color: "#C2410C" }} aria-hidden="true" />
+              </span>
+              <span className="grow min-w-0">
+                <span className="block font-bold" style={{ fontSize: 14, color: "#9A3412" }}>
+                  Vérifiez votre numéro de téléphone
+                </span>
+                <span className="block" style={{ fontSize: 12, color: "#C2410C" }}>
+                  Indispensable pour candidater aux annonces.
+                </span>
+              </span>
+              <ChevronRight size={18} style={{ color: "#C2410C", flexShrink: 0 }} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+
+        {/* Recommandations : deux colonnes, trois sur ordinateur */}
+        <section aria-labelledby="pour-vous" className="flex flex-col gap-3 lg:col-span-2">
           <div className="flex items-center justify-between mt-1">
             <h2 id="pour-vous" className="m-0 font-extrabold" style={{ fontSize: 17, color: "#1E293B" }}>
               Pour vous
@@ -218,7 +232,7 @@ export function TenantDashboard() {
           </div>
 
           {recommandations.chargement ? (
-            <div className="grid grid-cols-2 gap-3.5" aria-hidden="true">
+            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3 lg:gap-5" aria-hidden="true">
               {[0, 1].map((i) => (
                 <div key={i} className="h-[240px] rounded-[22px] bg-white animate-pulse" />
               ))}
@@ -240,7 +254,7 @@ export function TenantDashboard() {
               }
             />
           ) : (
-            <div className="grid grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3 lg:gap-5">
               {recommandations.data.listings.map((listing, i) => (
                 <ListingCard
                   key={listing.id}

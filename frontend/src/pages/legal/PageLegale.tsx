@@ -8,27 +8,23 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { BarreSite, PiedPC } from "../../components/BarrePC";
+import { useGrandEcran } from "../../hooks/useGrandEcran";
 import { useRetour } from "../../hooks/useRetour";
 import { champsACompleter, EDITEUR, renseigne, type ChampEditeur } from "../../lib/editeur";
 
 export const DERNIERE_MAJ = "15 septembre 2026";
 
-export function PageLegale({
-  titre,
-  sousTitre,
-  children,
-}: {
-  titre: string;
-  sousTitre: string;
-  children: ReactNode;
-}) {
+export function PageLegale({ titre, sousTitre, children }: { titre: string; sousTitre: string; children: ReactNode }) {
   const retour = useRetour("/");
+  const pc = useGrandEcran();
   return (
     <div className="min-h-screen" style={{ background: "#F0F4FA" }}>
+      {pc && <BarreSite />}
       <div
-        className="px-4 pt-6 pb-6"
+        className="pc-etroit px-4 pt-6 pb-6 lg:pb-9"
         // Fond sous la barre d'état (bord à bord, index.css), contenu en dessous.
-        style={{ background: "#1E3A5F", paddingTop: "calc(1.5rem + var(--inset-haut))" }}
+        style={{ background: "#1E3A5F", paddingTop: pc ? "1.75rem" : "calc(1.5rem + var(--inset-haut))" }}
       >
         {/* Page précédente (Paramètres, inscription) ; accueil si ouverte directement. */}
         <button
@@ -39,22 +35,22 @@ export function PageLegale({
           <ArrowLeft size={17} aria-hidden="true" />
           Retour
         </button>
-        <h1 className="text-white font-bold" style={{ fontSize: "22px" }}>
+        <h1 className="text-white font-bold" style={{ fontSize: pc ? 32 : 22 }}>
           {titre}
         </h1>
         <p className="text-white/60 text-sm mt-1">{sousTitre}</p>
         <p className="text-white/40 text-xs mt-3">Dernière mise à jour : {DERNIERE_MAJ}</p>
       </div>
 
-      <div className="px-4 py-6 max-w-2xl mx-auto">
+      <div className="pc-etroit px-4 py-6 lg:py-9 max-w-2xl lg:max-w-none mx-auto">
         <div
-          className="rounded-2xl p-6 space-y-6"
+          className="rounded-2xl p-6 lg:p-10 space-y-6"
           style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
         >
           {children}
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 justify-center text-xs">
+        <div className="mt-5 lg:hidden flex flex-wrap gap-x-4 gap-y-2 justify-center text-xs">
           <Link to="/legal/cgu" className="underline underline-offset-2" style={{ color: "#64748B" }}>
             Conditions générales
           </Link>
@@ -66,6 +62,7 @@ export function PageLegale({
           </Link>
         </div>
       </div>
+      {pc && <PiedPC />}
     </div>
   );
 }

@@ -155,7 +155,7 @@ function ParcoursLocataire({
         // Fond sous la barre d'état (bord à bord, index.css), contenu en dessous.
         style={{ background: "#1E3A5F", paddingTop: "calc(1.5rem + var(--inset-haut))" }}
       >
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center justify-between mb-5 lg:max-w-5xl lg:mx-auto">
           <button
             onClick={() => (etape > 2 ? setEtape(etape - 1) : onTermine())}
             className="p-2 -ml-2 rounded-lg text-white/70 hover:text-white"
@@ -206,8 +206,8 @@ function ParcoursLocataire({
         </div>
       </div>
 
-      <div className="flex-1 px-4 py-6">
-        <div className="max-w-sm mx-auto space-y-5">
+      <div className="flex-1 px-4 py-6 lg:py-10">
+        <div className="max-w-sm lg:max-w-xl mx-auto space-y-5">
           {/* ─── Étape 2 : téléphone ─────────────────────── */}
           {etape === 2 && (
             <>

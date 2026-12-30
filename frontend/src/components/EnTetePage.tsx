@@ -10,6 +10,7 @@ import { ArrowLeft, Bell } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { useGrandEcran } from "../hooks/useGrandEcran";
 import { useRetour } from "../hooks/useRetour";
 import { transitionPage } from "../lib/transitions";
 import { Avatar } from "./Avatar";
@@ -25,22 +26,35 @@ interface Props {
   children?: ReactNode;
   arrondi?: boolean;
   chevauchement?: number;
+  /** Ordinateur : aligné sur une page de lecture (800 px) plutôt que sur 1136 px. */
+  etroit?: boolean;
 }
 
-export function EnTetePage({ titre, gauche, droite, children, arrondi = false, chevauchement = 0 }: Props) {
+export function EnTetePage({
+  titre,
+  gauche,
+  droite,
+  children,
+  arrondi = false,
+  chevauchement = 0,
+  etroit = false,
+}: Props) {
+  const pc = useGrandEcran();
   const ligne = titre !== undefined || gauche || droite;
   return (
     <header
-      className="px-5 text-white"
+      className={`px-5 text-white ${etroit ? "pc-etroit" : "pc-page"}`}
       style={{
         // Refonte : bleu nuit en dégradé, coins du bas arrondis et ombre portée.
         // Le fond part du haut de l'écran, sous la barre d'état : ses icônes
         // sont claires (capacitor.config.ts) et doivent rester sur du sombre.
         background: "var(--degrade-nuit)",
-        paddingTop: "calc(var(--inset-haut) + 16px)",
-        paddingBottom: 20 + chevauchement,
-        borderRadius: arrondi ? "0 0 28px 28px" : undefined,
-        boxShadow: arrondi ? "0 16px 32px rgba(15,32,64,0.22)" : undefined,
+        // Ordinateur : bandeau droit sous la barre du haut, qui porte déjà la
+        // marge de la barre d'état.
+        paddingTop: pc ? 32 : "calc(var(--inset-haut) + 16px)",
+        paddingBottom: (pc ? 32 : 20) + chevauchement,
+        borderRadius: arrondi && !pc ? "0 0 28px 28px" : undefined,
+        boxShadow: arrondi && !pc ? "0 16px 32px rgba(15,32,64,0.22)" : undefined,
       }}
     >
       {ligne && (
@@ -48,7 +62,7 @@ export function EnTetePage({ titre, gauche, droite, children, arrondi = false, c
           {gauche}
           <div className="grow min-w-0">
             {typeof titre === "string" ? (
-              <h1 className="m-0 font-extrabold truncate" style={{ fontSize: 24 }}>
+              <h1 className="m-0 font-extrabold truncate" style={{ fontSize: pc ? 30 : 24 }}>
                 {titre}
               </h1>
             ) : (
@@ -66,6 +80,7 @@ export function EnTetePage({ titre, gauche, droite, children, arrondi = false, c
 /** Cloche des notifications, avec un point quand il y en a de non lues. */
 export function BoutonNotifications() {
   const { notifsNonLues } = useCoque();
+  if (useGrandEcran()) return null; // déjà dans la barre du haut
   return (
     <Link
       to="/notifications"
@@ -87,6 +102,7 @@ export function BoutonNotifications() {
 
 /** Avatar de l'utilisateur : ouvre la page Paramètres. */
 export function BoutonCompte({ nom, url, taille = 44 }: { nom?: string | null; url?: string | null; taille?: number }) {
+  if (useGrandEcran()) return null; // déjà dans la barre du haut
   return (
     <Link
       to="/parametres"

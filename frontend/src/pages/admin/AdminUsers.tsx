@@ -38,7 +38,7 @@ export function AdminUsers() {
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-4" style={{ background: "#1E3A5F" }}>
+      <div className="bande-unie pc-page px-4 pt-6 pb-4 lg:pt-8">
         <div className="flex items-center gap-3 mb-4">
           <Link to="/admin" className="p-2 -ml-2 rounded-lg text-white/70 hover:text-white">
             <ArrowLeft size={20} />
@@ -48,7 +48,7 @@ export function AdminUsers() {
           </h1>
         </div>
 
-        <div className="relative">
+        <div className="relative lg:max-w-xl">
           <Search
             size={18}
             className="absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -67,8 +67,8 @@ export function AdminUsers() {
       </div>
 
       <div
-        className="flex gap-2 px-4 py-3 overflow-x-auto"
-        style={{ background: "#1E3A5F", borderBottom: "1px solid rgba(255,255,255,0.1)" }}
+        className="bande-unie pc-page flex gap-2 px-4 py-3 overflow-x-auto"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.1)" }}
       >
         {ROLES.map((r) => (
           <button
@@ -85,11 +85,11 @@ export function AdminUsers() {
         ))}
       </div>
 
-      <div className="px-4 pt-4 space-y-3">
+      <div className="pc-page pc-duo px-4 pt-4 lg:pt-6 space-y-3">
         <MessageErreur message={bascule.erreur} />
 
         {utilisateurs.data && (
-          <p className="text-sm text-gray-500">
+          <p className="pc-plein text-sm text-gray-500">
             <span className="font-bold" style={{ color: "#1E3A5F" }}>
               {utilisateurs.data.total}
             </span>{" "}

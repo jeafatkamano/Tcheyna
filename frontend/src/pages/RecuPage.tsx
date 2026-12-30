@@ -45,7 +45,7 @@ export function RecuPage() {
   const recu = useApi(() => paiementsAPI.recu(id!), [id], { actif: Boolean(id) });
   const verification = useAction(paiementsAPI.verifier);
 
-  const entete = <EnTetePage arrondi gauche={<BoutonRetour repli="/paiements" />} titre="Reçu de paiement" />;
+  const entete = <EnTetePage arrondi etroit gauche={<BoutonRetour repli="/paiements" />} titre="Reçu de paiement" />;
 
   if (recu.chargement) {
     return (
@@ -73,7 +73,7 @@ export function RecuPage() {
     <div className="pb-8">
       {entete}
 
-      <div className="px-4 pt-5 space-y-5 max-w-lg mx-auto">
+      <div className="px-4 pt-5 lg:pt-8 space-y-5 max-w-lg mx-auto">
         {/* Statut */}
         <div
           className="rounded-2xl p-5 flex items-center gap-4"

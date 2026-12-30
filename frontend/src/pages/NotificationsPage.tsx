@@ -75,7 +75,7 @@ export function NotificationsPage() {
 
   return (
     <div className="pb-8">
-      <EnTetePage arrondi gauche={<BoutonRetour repli={accueilDuRole()} />} titre="Notifications">
+      <EnTetePage arrondi etroit gauche={<BoutonRetour repli={accueilDuRole()} />} titre="Notifications">
         <div className="min-h-9 flex items-center justify-between gap-3">
           <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
             {nonLues ? `${nonLues} non lue${nonLues > 1 ? "s" : ""}` : "Tout est à jour"}
@@ -96,7 +96,7 @@ export function NotificationsPage() {
         </div>
       </EnTetePage>
 
-      <div className="px-4 pt-5 space-y-3">
+      <div className="pc-etroit px-4 pt-5 lg:pt-8 space-y-3">
         {notifications.chargement ? (
           <SqueletteCartes nombre={3} />
         ) : notifications.erreur ? (

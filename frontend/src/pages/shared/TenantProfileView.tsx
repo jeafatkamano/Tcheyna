@@ -29,8 +29,10 @@ import { Chargement, Erreur } from "../../components/Etats";
 import { ListingCard } from "../../components/ListingCard";
 import { formatDate, formatMontantCourt, labelTypeBien } from "../../lib/format";
 import { useApi } from "../../hooks/useApi";
+import { useGrandEcran } from "../../hooks/useGrandEcran";
 
 export function TenantProfileView() {
+  const pc = useGrandEcran();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -51,7 +53,7 @@ export function TenantProfileView() {
   if (!profil.erreur && profil.data === null) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: "#F0F4FA" }}>
-        <div className="px-4 pt-6">
+        <div className="pc-page px-4 pt-6">
           <button onClick={() => navigate(-1)} className="p-2 -ml-2" style={{ color: "#1E3A5F" }} aria-label="Retour">
             <ArrowLeft size={20} />
           </button>
@@ -71,7 +73,7 @@ export function TenantProfileView() {
   if (profil.erreur || !profil.data) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: "#F0F4FA" }}>
-        <div className="px-4 pt-6">
+        <div className="pc-page px-4 pt-6">
           <button onClick={() => navigate(-1)} className="p-2 -ml-2" style={{ color: "#1E3A5F" }}>
             <ArrowLeft size={20} />
           </button>
@@ -88,7 +90,7 @@ export function TenantProfileView() {
   return (
     <div className="pb-8">
       {/* En-tête */}
-      <div className="px-4 pt-6 pb-8" style={{ background: "#1E3A5F" }}>
+      <div className="bande-nuit pc-page px-4 pt-6 pb-8">
         <button
           onClick={() => navigate(-1)}
           className="p-2 -ml-2 mb-4 rounded-lg text-white/70 hover:text-white"
@@ -140,7 +142,7 @@ export function TenantProfileView() {
         )}
       </div>
 
-      <div className="px-4 pt-5 space-y-5">
+      <div className="pc-page px-4 pt-5 lg:pt-8 space-y-5">
         {/* Présentation */}
         {utilisateur.bio && (
           <div
@@ -238,9 +240,9 @@ export function TenantProfileView() {
             <h2 className="font-bold mb-3" style={{ color: "#1E293B", fontSize: "17px" }}>
               Ses annonces ({utilisateur.nb_annonces})
             </h2>
-            <div className="space-y-4">
+            <div className={pc ? "grid grid-cols-3 gap-5" : "space-y-4"}>
               {utilisateur.annonces.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
+                <ListingCard key={listing.id} listing={listing} compacte={pc} grille={pc} />
               ))}
             </div>
           </div>

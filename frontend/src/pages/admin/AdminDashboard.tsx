@@ -70,7 +70,7 @@ export function AdminDashboard() {
   return (
     <div className="pb-8">
       {/* Statistiques */}
-      <div className="px-4 pt-6 pb-6" style={{ background: "#1E3A5F" }}>
+      <div className="bande-nuit pc-page px-4 pt-6 pb-6 lg:pt-8 lg:pb-10">
         <h1 className="text-white font-bold mb-1" style={{ fontSize: "20px" }}>
           Back-office Tcheyna
         </h1>
@@ -134,7 +134,7 @@ export function AdminDashboard() {
       </div>
 
       {/* Onglets */}
-      <div className="px-4 -mt-3 relative z-10">
+      <div className="pc-page px-4 -mt-3 relative z-10">
         <div
           className="flex gap-1 p-1 rounded-2xl"
           style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.1)" }}
@@ -167,7 +167,7 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      <div className="px-4 pt-5 space-y-4">
+      <div className="pc-page pc-duo px-4 pt-5 space-y-4">
         <MessageSucces message={succes} />
         <MessageErreur
           message={

@@ -5,8 +5,10 @@ import { BoutonRetour, EnTetePage } from "../../components/EnTetePage";
 import { Erreur, ListeVide, SqueletteCartes } from "../../components/Etats";
 import { ListingCard } from "../../components/ListingCard";
 import { useApi } from "../../hooks/useApi";
+import { useGrandEcran } from "../../hooks/useGrandEcran";
 
 export function FavorisPage() {
+  const pc = useGrandEcran();
   const favoris = useApi(() => favorisAPI.liste(), []);
 
   async function retirer(listing: Listing) {
@@ -31,7 +33,7 @@ export function FavorisPage() {
         </p>
       </EnTetePage>
 
-      <div className="px-4 pt-5 space-y-4">
+      <div className={`pc-page px-4 pt-5 lg:pt-8 ${pc && favoris.data?.listings.length ? "grid grid-cols-3 xl:grid-cols-4 gap-5" : "space-y-4"}`}>
         {favoris.chargement ? (
           <SqueletteCartes nombre={2} />
         ) : favoris.erreur ? (
@@ -45,7 +47,7 @@ export function FavorisPage() {
           />
         ) : (
           favoris.data.listings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} onToggleFavori={retirer} />
+            <ListingCard key={listing.id} listing={listing} onToggleFavori={retirer} compacte={pc} grille={pc} />
           ))
         )}
       </div>

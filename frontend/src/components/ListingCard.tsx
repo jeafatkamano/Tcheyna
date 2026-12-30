@@ -16,6 +16,7 @@ import { Check, Heart, Zap } from "lucide-react";
 import { Link } from "react-router";
 
 import { urlFichier, type Listing } from "../api";
+import { useGrandEcran } from "../hooks/useGrandEcran";
 import { formatMontantCourt, labelTransaction, labelTypeBien } from "../lib/format";
 import { HAUTEUR_REPLI, LARGEUR_REPLI } from "../lib/imageRepli";
 import { transitionPage } from "../lib/transitions";
@@ -115,6 +116,7 @@ function BoutonFavori({
 }
 
 export function ListingCard({ listing, onToggleFavori, to, compacte = false, grille = false, delaiEntree }: Props) {
+  const pc = useGrandEcran();
   // urlFichier : en développement sans Supabase, les photos sont des chemins
   // relatifs (/uploads/…) servis par l'API, pas par le serveur du frontend.
   const photo = urlFichier(listing.images?.[0]);
@@ -126,9 +128,11 @@ export function ListingCard({ listing, onToggleFavori, to, compacte = false, gri
   const prix = formatMontantCourt(listing.prix, listing.devise);
 
   if (compacte) {
+    // Grille sur ordinateur : photo plus haute, prix en orange sous la photo.
+    const large = pc && grille;
     return (
       <div
-        className={`relative bg-white ${grille ? "w-full min-w-0" : "w-[220px] shrink-0 snap-start"} ${entree.className}`}
+        className={`survol relative bg-white ${grille ? "w-full min-w-0" : "w-[220px] shrink-0 snap-start"} ${entree.className}`}
         style={{ borderRadius: 22, padding: 8, boxShadow: "var(--ombre-douce)", ...entree.style }}
       >
         <Link
@@ -137,11 +141,14 @@ export function ListingCard({ listing, onToggleFavori, to, compacte = false, gri
           className="appui carte-photo block no-underline"
           style={{ color: "#1E293B" }}
         >
-          <div className="relative overflow-hidden" style={{ height: grille ? 176 : 128, borderRadius: 16 }}>
+          <div
+            className="relative overflow-hidden"
+            style={{ height: large ? 208 : grille ? 176 : 128, borderRadius: 16 }}
+          >
             {/* width/height : réservent la place avant le chargement. */}
             <PhotoAnnonce
               url={photo}
-              tailles={grille ? "50vw" : "220px"}
+              tailles={grille ? "(min-width: 1024px) 360px, 50vw" : "220px"}
               alt={listing.title}
               width={LARGEUR_REPLI}
               height={HAUTEUR_REPLI}
@@ -149,13 +156,15 @@ export function ListingCard({ listing, onToggleFavori, to, compacte = false, gri
               loading="lazy"
               decoding="async"
             />
-            <span
-              className="absolute top-2 right-2 rounded-[10px] text-white font-bold"
-              style={{ padding: "5px 9px", background: "rgba(15,32,64,0.72)", fontSize: 11 }}
-            >
-              {prix}
-              {!listing.est_vente && <span className="font-medium"> /mois</span>}
-            </span>
+            {!large && (
+              <span
+                className="absolute top-2 right-2 rounded-[10px] text-white font-bold"
+                style={{ padding: "5px 9px", background: "rgba(15,32,64,0.72)", fontSize: 11 }}
+              >
+                {prix}
+                {!listing.est_vente && <span className="font-medium"> /mois</span>}
+              </span>
+            )}
             {/* Prix en haut à droite ; en bas, badges à gauche et compatibilité à
                 droite : rien ne se chevauche, même sur une carte de 160 px. */}
             <div className="absolute bottom-2 left-2 right-2 flex items-end justify-between gap-1.5">
@@ -174,13 +183,22 @@ export function ListingCard({ listing, onToggleFavori, to, compacte = false, gri
               <PastilleCompatibilite score={listing.score_compatibilite} court />
             </div>
           </div>
-          <div style={{ padding: "11px 4px 4px", paddingRight: onToggleFavori ? 40 : 4 }}>
-            <h3 className="m-0 font-bold truncate" style={{ fontSize: 14 }}>
+          <div style={{ padding: large ? "14px 8px 8px" : "11px 4px 4px", paddingRight: onToggleFavori ? 40 : 4 }}>
+            <h3 className="m-0 font-bold truncate" style={{ fontSize: large ? 16 : 14 }}>
               {listing.title}
             </h3>
-            <p className="m-0 mt-0.5 truncate" style={{ fontSize: 12, color: TEXTE_SECONDAIRE }}>
-              {resume(listing, false)}
+            <p className="m-0 mt-0.5 truncate" style={{ fontSize: large ? 13 : 12, color: TEXTE_SECONDAIRE }}>
+              {resume(listing, large)}
             </p>
+            {large && (
+              <p className="m-0 mt-2" style={{ fontSize: 13, color: TEXTE_SECONDAIRE }}>
+                <span className="font-extrabold" style={{ fontSize: 18, color: "#C2410C" }}>
+                  {prix}
+                </span>
+                {!listing.est_vente && " /mois"}
+                {listing.charges > 0 && ` + ${formatMontantCourt(listing.charges, listing.devise)} charges`}
+              </p>
+            )}
           </div>
         </Link>
         {onToggleFavori && (
@@ -258,9 +276,7 @@ export function ListingCard({ listing, onToggleFavori, to, compacte = false, gri
         </div>
       </Link>
 
-      {onToggleFavori && (
-        <BoutonFavori listing={listing} onToggleFavori={onToggleFavori} className="top-1 right-1" />
-      )}
+      {onToggleFavori && <BoutonFavori listing={listing} onToggleFavori={onToggleFavori} className="top-1 right-1" />}
     </div>
   );
 }

@@ -67,10 +67,7 @@ export function TenantProfile() {
   if (passeport.chargement) return <Chargement texte="Chargement de votre passeport…" />;
   if (passeport.erreur || !passeport.data) {
     return (
-      <Erreur
-        message={passeport.erreur ?? "Passeport indisponible"}
-        onReessayer={passeport.recharger}
-      />
+      <Erreur message={passeport.erreur ?? "Passeport indisponible"} onReessayer={passeport.recharger} />
     );
   }
 
@@ -92,21 +89,23 @@ export function TenantProfile() {
         aDroite={<ScoreCircle score={p.score} size={56} />}
       />
 
-      <div className="px-5 pt-3.5">
-        <Segment
-          orange
-          libelle="Sections du profil"
-          options={[
-            { valeur: "dossier" as const, label: "Dossier" },
-            { valeur: "criteres" as const, label: "Ma recherche" },
-            { valeur: "compte" as const, label: "Compte" },
-          ]}
-          valeur={onglet}
-          onChange={setOnglet}
-        />
+      <div className="pc-page px-5 pt-3.5 lg:pt-8">
+        <div className="lg:max-w-xl">
+          <Segment
+            orange
+            libelle="Sections du profil"
+            options={[
+              { valeur: "dossier" as const, label: "Dossier" },
+              { valeur: "criteres" as const, label: "Ma recherche" },
+              { valeur: "compte" as const, label: "Compte" },
+            ]}
+            valeur={onglet}
+            onChange={setOnglet}
+          />
+        </div>
       </div>
 
-      <div className="px-5 mt-3.5 space-y-4">
+      <div className="pc-page px-5 mt-3.5 lg:mt-6 space-y-4">
         <MessageSucces message={succes} />
 
         {onglet === "dossier" && (
@@ -242,261 +241,261 @@ function OngletDossier({
       a_un_garant: situation.a_un_garant,
       garant_nom: situation.a_un_garant ? situation.garant_nom || undefined : undefined,
       garant_revenu:
-        situation.a_un_garant && situation.garant_revenu
-          ? Number(situation.garant_revenu)
-          : undefined,
+        situation.a_un_garant && situation.garant_revenu ? Number(situation.garant_revenu) : undefined,
     });
     if (ok) await onChangement("Situation professionnelle enregistrée");
   }
 
   return (
-    <>
-      {/* Vérification du téléphone tant qu'elle manque */}
-      {!user?.phone_verified && (
+    <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+      <div className="space-y-4">
+        {/* Vérification du téléphone tant qu'elle manque */}
+        {!user?.phone_verified && (
+          <div
+            className="rounded-2xl p-5"
+            style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
+          >
+            <PhoneVerification onVerifie={() => void onChangement("Téléphone vérifié")} />
+          </div>
+        )}
+
+        {/* Pièces du dossier : une carte par pièce, avec son état (maquette Profil) */}
+        <section aria-labelledby="pieces" className="space-y-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 id="pieces" className="m-0 font-extrabold" style={{ color: "#1E293B", fontSize: 16 }}>
+              Pièces du dossier
+            </h3>
+            <span className="text-xs" style={{ color: "#475569" }}>
+              JPG, PNG ou PDF — {POIDS_MAX_PIECE_MO} Mo max
+            </span>
+          </div>
+          <p className="m-0 text-xs" style={{ color: "#475569" }}>
+            CNI : une photo du recto et une du verso. {CONSEIL_PHOTO}
+          </p>
+
+          <CartePiece
+            etat={user?.phone_verified ? "valide" : "manquant"}
+            titre="Téléphone"
+            detail={user?.phone_verified ? "Vérifié par SMS" : "À vérifier par SMS (ci-dessus)"}
+          />
+
+          {DOCUMENTS.map((doc) => {
+            // Une pièce est supprimée dès la décision : une fois validée, elle
+            // n'est plus « présente » mais la vérification reste acquise. Proposer
+            // « Ajouter » inviterait à un nouveau dépôt, qui annulerait la validation.
+            const verifiee =
+              !(passeport.documents?.[doc.type] ?? false) &&
+              (doc.type === "income"
+                ? passeport.income_verified
+                : PIECES_IDENTITE.includes(doc.type) && Boolean(user?.cni_verified));
+            const present = (passeport.documents?.[doc.type] ?? false) || verifiee;
+            // Lot A : une face de CNI seule n'est pas encore en vérification.
+            const manque = verifiee ? null : faceManquante(doc.type, passeport.documents ?? {});
+            return (
+              <CartePiece
+                key={doc.type}
+                etat={verifiee ? "valide" : present ? "envoye" : "manquant"}
+                titre={doc.label}
+                detail={
+                  verifiee
+                    ? "Vérifié — document supprimé après examen"
+                    : (manque ?? (present ? "Envoyé — vérification sous 48 h" : doc.aide))
+                }
+                action={
+                  verifiee ? null : present ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await suppression.executer(doc.type);
+                        if (ok) await onChangement("Document supprimé");
+                      }}
+                      disabled={suppression.enCours}
+                      className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                      style={{ background: "#FEE2E2", color: "#B91C1C" }}
+                      aria-label={`Supprimer ${doc.label}`}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <label
+                      className="min-h-11 inline-flex items-center px-3 rounded-xl text-sm font-bold cursor-pointer shrink-0"
+                      style={{ background: "#FFF7ED", color: "#C2410C" }}
+                    >
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const fichier = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!fichier) return;
+                          const reponse = await televersement.executer(doc.type, fichier);
+                          // Le serveur dit si la vérification démarre ou s'il
+                          // manque une face de la CNI (lot A).
+                          if (reponse) await onChangement(reponse.message);
+                        }}
+                      />
+                      Ajouter
+                      <span className="sr-only"> {doc.label}</span>
+                    </label>
+                  )
+                }
+              />
+            );
+          })}
+
+          {/* Les avis sont déposés par les bailleurs : rien à ajouter ici. */}
+          <CartePiece
+            etat={niveau >= 4 ? "valide" : "prochain"}
+            titre="Avis d'un ancien bailleur"
+            detail={niveau >= 4 ? "Obtenu : niveau Recommandé" : "Pour passer Recommandé"}
+          />
+
+          <MessageErreur message={televersement.erreur ?? suppression.erreur} />
+        </section>
+      </div>
+
+      <div className="space-y-4">
+        {/* Parcours de vérification */}
         <div
           className="rounded-2xl p-5"
           style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
         >
-          <PhoneVerification onVerifie={() => void onChangement("Téléphone vérifié")} />
-        </div>
-      )}
-
-      {/* Pièces du dossier : une carte par pièce, avec son état (maquette Profil) */}
-      <section aria-labelledby="pieces" className="space-y-2.5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 id="pieces" className="m-0 font-extrabold" style={{ color: "#1E293B", fontSize: 16 }}>
-            Pièces du dossier
+          <h3 className="font-bold mb-4" style={{ color: "#1E293B" }}>
+            Parcours de vérification
           </h3>
-          <span className="text-xs" style={{ color: "#475569" }}>
-            JPG, PNG ou PDF — {POIDS_MAX_PIECE_MO} Mo max
-          </span>
-        </div>
-        <p className="m-0 text-xs" style={{ color: "#475569" }}>
-          CNI : une photo du recto et une du verso. {CONSEIL_PHOTO}
-        </p>
-
-        <CartePiece
-          etat={user?.phone_verified ? "valide" : "manquant"}
-          titre="Téléphone"
-          detail={user?.phone_verified ? "Vérifié par SMS" : "À vérifier par SMS (ci-dessus)"}
-        />
-
-        {DOCUMENTS.map((doc) => {
-          // Une pièce est supprimée dès la décision : une fois validée, elle
-          // n'est plus « présente » mais la vérification reste acquise. Proposer
-          // « Ajouter » inviterait à un nouveau dépôt, qui annulerait la validation.
-          const verifiee =
-            !(passeport.documents?.[doc.type] ?? false) &&
-            (doc.type === "income"
-              ? passeport.income_verified
-              : PIECES_IDENTITE.includes(doc.type) && Boolean(user?.cni_verified));
-          const present = (passeport.documents?.[doc.type] ?? false) || verifiee;
-          // Lot A : une face de CNI seule n'est pas encore en vérification.
-          const manque = verifiee ? null : faceManquante(doc.type, passeport.documents ?? {});
-          return (
-            <CartePiece
-              key={doc.type}
-              etat={verifiee ? "valide" : present ? "envoye" : "manquant"}
-              titre={doc.label}
-              detail={
-                verifiee
-                  ? "Vérifié — document supprimé après examen"
-                  : (manque ??
-                    (present ? "Envoyé — vérification sous 48 h" : doc.aide))
-              }
-              action={
-                verifiee ? null : present ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const ok = await suppression.executer(doc.type);
-                      if (ok) await onChangement("Document supprimé");
-                    }}
-                    disabled={suppression.enCours}
-                    className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: "#FEE2E2", color: "#B91C1C" }}
-                    aria-label={`Supprimer ${doc.label}`}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                ) : (
-                  <label
-                    className="min-h-11 inline-flex items-center px-3 rounded-xl text-sm font-bold cursor-pointer shrink-0"
-                    style={{ background: "#FFF7ED", color: "#C2410C" }}
-                  >
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
-                      className="sr-only"
-                      onChange={async (e) => {
-                        const fichier = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!fichier) return;
-                        const reponse = await televersement.executer(doc.type, fichier);
-                        // Le serveur dit si la vérification démarre ou s'il
-                        // manque une face de la CNI (lot A).
-                        if (reponse) await onChangement(reponse.message);
-                      }}
-                    />
-                    Ajouter
-                    <span className="sr-only"> {doc.label}</span>
-                  </label>
-                )
-              }
-            />
-          );
-        })}
-
-        {/* Les avis sont déposés par les bailleurs : rien à ajouter ici. */}
-        <CartePiece
-          etat={niveau >= 4 ? "valide" : "prochain"}
-          titre="Avis d'un ancien bailleur"
-          detail={niveau >= 4 ? "Obtenu : niveau Recommandé" : "Pour passer Recommandé"}
-        />
-
-        <MessageErreur message={televersement.erreur ?? suppression.erreur} />
-      </section>
-
-      {/* Parcours de vérification */}
-      <div
-        className="rounded-2xl p-5"
-        style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
-      >
-        <h3 className="font-bold mb-4" style={{ color: "#1E293B" }}>
-          Parcours de vérification
-        </h3>
-        <VerificationSteps etapes={passeport.etapes} niveauActuel={niveau} />
-        {passeport.prochain_niveau && (
-          <div className="mt-4 p-3 rounded-xl" style={{ background: "#F0F4FA" }}>
-            <p className="text-xs font-semibold mb-0.5" style={{ color: "#1E3A5F" }}>
-              Niveau suivant : {passeport.prochain_niveau.label}
-            </p>
-            <p className="text-xs text-gray-500">{passeport.prochain_niveau.debloque}</p>
-          </div>
-        )}
-      </div>
-
-      <AbonnementPasseport abonnement={passeport.abonnement} />
-
-      {/* Situation professionnelle */}
-      <div
-        className="rounded-2xl p-5 space-y-4"
-        style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
-      >
-        <h3 className="font-bold" style={{ color: "#1E293B" }}>
-          Situation professionnelle
-        </h3>
-
-        <div>
-          <label htmlFor="sit" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
-            Statut
-          </label>
-          <select
-            id="sit"
-            value={situation.situation_pro}
-            onChange={(e) => setSituation((s) => ({ ...s, situation_pro: e.target.value }))}
-            className={CHAMP}
-            style={STYLE_CHAMP}
-          >
-            {SITUATIONS.map((s) => (
-              <option key={s} value={s}>
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </option>
-            ))}
-          </select>
+          <VerificationSteps etapes={passeport.etapes} niveauActuel={niveau} />
+          {passeport.prochain_niveau && (
+            <div className="mt-4 p-3 rounded-xl" style={{ background: "#F0F4FA" }}>
+              <p className="text-xs font-semibold mb-0.5" style={{ color: "#1E3A5F" }}>
+                Niveau suivant : {passeport.prochain_niveau.label}
+              </p>
+              <p className="text-xs text-gray-500">{passeport.prochain_niveau.debloque}</p>
+            </div>
+          )}
         </div>
 
-        <div>
-          <label htmlFor="emp" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
-            Employeur / activité
-          </label>
-          <input
-            id="emp"
-            value={situation.employeur}
-            onChange={(e) => setSituation((s) => ({ ...s, employeur: e.target.value }))}
-            placeholder="Orange Guinée, commerce…"
-            className={CHAMP}
-            style={STYLE_CHAMP}
-          />
-        </div>
+        <AbonnementPasseport abonnement={passeport.abonnement} />
 
-        <div>
-          <label htmlFor="rev" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
-            Revenu mensuel net (GNF)
-          </label>
-          <input
-            id="rev"
-            type="number"
-            inputMode="numeric"
-            value={situation.revenu_mensuel}
-            onChange={(e) => setSituation((s) => ({ ...s, revenu_mensuel: e.target.value }))}
-            placeholder="3000000"
-            className={CHAMP}
-            style={STYLE_CHAMP}
-          />
-          <p className="text-xs text-gray-400 mt-1.5">
-            Modifier ce montant remet la validation à zéro : un vérificateur devra le confirmer.
-          </p>
-        </div>
+        {/* Situation professionnelle */}
+        <div
+          className="rounded-2xl p-5 space-y-4"
+          style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
+        >
+          <h3 className="font-bold" style={{ color: "#1E293B" }}>
+            Situation professionnelle
+          </h3>
 
-        <div className="flex items-center justify-between py-1">
           <div>
-            <p className="font-semibold text-sm" style={{ color: "#1E293B" }}>
-              J'ai un garant
-            </p>
-            <p className="text-xs text-gray-400">Renforce votre dossier</p>
+            <label htmlFor="sit" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+              Statut
+            </label>
+            <select
+              id="sit"
+              value={situation.situation_pro}
+              onChange={(e) => setSituation((s) => ({ ...s, situation_pro: e.target.value }))}
+              className={CHAMP}
+              style={STYLE_CHAMP}
+            >
+              {SITUATIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                </option>
+              ))}
+            </select>
           </div>
-          <button
-            type="button"
-            onClick={() => setSituation((s) => ({ ...s, a_un_garant: !s.a_un_garant }))}
-            className="relative w-12 h-6 rounded-full transition-colors flex-shrink-0"
-            style={{ background: situation.a_un_garant ? "#F97316" : "#CBD5E1" }}
-            aria-pressed={situation.a_un_garant}
-            aria-label="J'ai un garant"
-          >
-            <span
-              className="absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform"
-              style={{ transform: situation.a_un_garant ? "translateX(26px)" : "translateX(4px)" }}
-            />
-          </button>
-        </div>
 
-        {situation.a_un_garant && (
-          <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="emp" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+              Employeur / activité
+            </label>
             <input
-              value={situation.garant_nom}
-              onChange={(e) => setSituation((s) => ({ ...s, garant_nom: e.target.value }))}
-              placeholder="Nom du garant"
-              aria-label="Nom du garant"
+              id="emp"
+              value={situation.employeur}
+              onChange={(e) => setSituation((s) => ({ ...s, employeur: e.target.value }))}
+              placeholder="Orange Guinée, commerce…"
               className={CHAMP}
               style={STYLE_CHAMP}
             />
+          </div>
+
+          <div>
+            <label htmlFor="rev" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+              Revenu mensuel net (GNF)
+            </label>
             <input
+              id="rev"
               type="number"
               inputMode="numeric"
-              value={situation.garant_revenu}
-              onChange={(e) => setSituation((s) => ({ ...s, garant_revenu: e.target.value }))}
-              placeholder="Revenu (GNF)"
-              aria-label="Revenu du garant"
+              value={situation.revenu_mensuel}
+              onChange={(e) => setSituation((s) => ({ ...s, revenu_mensuel: e.target.value }))}
+              placeholder="3000000"
               className={CHAMP}
               style={STYLE_CHAMP}
             />
+            <p className="text-xs text-gray-400 mt-1.5">
+              Modifier ce montant remet la validation à zéro : un vérificateur devra le confirmer.
+            </p>
           </div>
-        )}
 
-        <MessageErreur message={enregistrement.erreur} />
+          <div className="flex items-center justify-between py-1">
+            <div>
+              <p className="font-semibold text-sm" style={{ color: "#1E293B" }}>
+                J'ai un garant
+              </p>
+              <p className="text-xs text-gray-400">Renforce votre dossier</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSituation((s) => ({ ...s, a_un_garant: !s.a_un_garant }))}
+              className="relative w-12 h-6 rounded-full transition-colors flex-shrink-0"
+              style={{ background: situation.a_un_garant ? "#F97316" : "#CBD5E1" }}
+              aria-pressed={situation.a_un_garant}
+              aria-label="J'ai un garant"
+            >
+              <span
+                className="absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform"
+                style={{ transform: situation.a_un_garant ? "translateX(26px)" : "translateX(4px)" }}
+              />
+            </button>
+          </div>
 
-        <button
-          onClick={enregistrer}
-          disabled={enregistrement.enCours}
-          className="w-full py-3.5 rounded-2xl font-semibold text-white disabled:opacity-60"
-          style={{ background: "#1E3A5F" }}
-        >
-          {enregistrement.enCours ? "Enregistrement…" : "Enregistrer"}
-        </button>
+          {situation.a_un_garant && (
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                value={situation.garant_nom}
+                onChange={(e) => setSituation((s) => ({ ...s, garant_nom: e.target.value }))}
+                placeholder="Nom du garant"
+                aria-label="Nom du garant"
+                className={CHAMP}
+                style={STYLE_CHAMP}
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                value={situation.garant_revenu}
+                onChange={(e) => setSituation((s) => ({ ...s, garant_revenu: e.target.value }))}
+                placeholder="Revenu (GNF)"
+                aria-label="Revenu du garant"
+                className={CHAMP}
+                style={STYLE_CHAMP}
+              />
+            </div>
+          )}
+
+          <MessageErreur message={enregistrement.erreur} />
+
+          <button
+            onClick={enregistrer}
+            disabled={enregistrement.enCours}
+            className="w-full py-3.5 rounded-2xl font-semibold text-white disabled:opacity-60"
+            style={{ background: "#1E3A5F" }}
+          >
+            {enregistrement.enCours ? "Enregistrement…" : "Enregistrer"}
+          </button>
+        </div>
       </div>
-
-    </>
+    </div>
   );
 }
 
@@ -600,8 +599,8 @@ function OngletCriteres({
           Ces critères pilotent votre matching
         </p>
         <p className="text-xs" style={{ color: "#1D4ED8" }}>
-          Plus ils sont précis, plus les annonces qui vous sont proposées correspondent à ce que vous
-          cherchez réellement.
+          Plus ils sont précis, plus les annonces qui vous sont proposées correspondent à ce que vous cherchez
+          réellement.
         </p>
       </div>
 
@@ -611,7 +610,11 @@ function OngletCriteres({
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="c-bmin" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+            <label
+              htmlFor="c-bmin"
+              className="block text-sm font-semibold mb-1.5"
+              style={{ color: "#334155" }}
+            >
               Budget min. (GNF)
             </label>
             <input
@@ -626,7 +629,11 @@ function OngletCriteres({
             />
           </div>
           <div>
-            <label htmlFor="c-bmax" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+            <label
+              htmlFor="c-bmax"
+              className="block text-sm font-semibold mb-1.5"
+              style={{ color: "#334155" }}
+            >
               Budget max. (GNF)
             </label>
             <input
@@ -650,7 +657,11 @@ function OngletCriteres({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="c-type" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+            <label
+              htmlFor="c-type"
+              className="block text-sm font-semibold mb-1.5"
+              style={{ color: "#334155" }}
+            >
               Type de bien
             </label>
             <select
@@ -668,7 +679,11 @@ function OngletCriteres({
             </select>
           </div>
           <div>
-            <label htmlFor="c-ville" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+            <label
+              htmlFor="c-ville"
+              className="block text-sm font-semibold mb-1.5"
+              style={{ color: "#334155" }}
+            >
               Ville
             </label>
             <select
@@ -691,7 +706,11 @@ function OngletCriteres({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="c-pieces" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+            <label
+              htmlFor="c-pieces"
+              className="block text-sm font-semibold mb-1.5"
+              style={{ color: "#334155" }}
+            >
               Pièces minimum
             </label>
             <input
@@ -707,7 +726,11 @@ function OngletCriteres({
             />
           </div>
           <div>
-            <label htmlFor="c-occ" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
+            <label
+              htmlFor="c-occ"
+              className="block text-sm font-semibold mb-1.5"
+              style={{ color: "#334155" }}
+            >
               Occupants
             </label>
             <input
@@ -776,15 +799,7 @@ function OngletCriteres({
 
 /* ─── Utilitaire d'affichage ───────────────────────────────── */
 
-function InfoLigne({
-  icone: Icone,
-  label,
-  valeur,
-}: {
-  icone: LucideIcon;
-  label: string;
-  valeur: string;
-}) {
+function InfoLigne({ icone: Icone, label, valeur }: { icone: LucideIcon; label: string; valeur: string }) {
   return (
     <div className="flex items-center gap-3">
       <div
