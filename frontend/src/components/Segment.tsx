@@ -33,7 +33,9 @@ export function Segment<V extends string>({
   sombre = false,
   orange = false,
 }: Props<V>) {
-  const fondActif = orange ? "#F97316" : sombre ? "#ffffff" : "#1E3A5F";
+  // Refonte : sur fond clair, le segment actif prend le dégradé orange des
+  // boutons d'action (lisible en blanc) ; sur l'en-tête bleu nuit, il reste blanc.
+  const fondActif = orange || !sombre ? "var(--degrade-action)" : "#ffffff";
   const texteActif = orange || !sombre ? "#ffffff" : "#1E3A5F";
   function surTouche(e: KeyboardEvent<HTMLDivElement>) {
     const sens = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -54,7 +56,8 @@ export function Segment<V extends string>({
       className="grid p-1 rounded-[14px]"
       style={{
         gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
-        background: sombre ? "rgba(255,255,255,0.1)" : "#ffffff",
+        background: sombre ? "rgba(255,255,255,0.1)" : "#F8FAFC",
+        border: sombre ? undefined : "1px solid #E2E8F0",
       }}
     >
       {options.map((o) => {
@@ -67,12 +70,13 @@ export function Segment<V extends string>({
             aria-checked={actif}
             tabIndex={actif ? 0 : -1}
             onClick={() => onChange(o.valeur)}
-            className="h-11 rounded-[11px] truncate px-2"
+            className="h-11 rounded-[11px] truncate px-2 transition-colors"
             style={{
               fontSize: 14,
               fontWeight: actif ? 800 : 700,
               background: actif ? fondActif : "transparent",
               color: actif ? texteActif : sombre ? "rgba(255,255,255,0.85)" : "#475569",
+              boxShadow: actif && (orange || !sombre) ? "0 6px 14px rgba(234,88,12,0.3)" : undefined,
             }}
           >
             {o.label}

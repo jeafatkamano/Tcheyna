@@ -36,6 +36,23 @@
   --rayon: 1rem;
   --ombre-carte: 0 2px 12px rgba(30, 58, 95, 0.07);
   --ombre-carte-forte: 0 2px 16px rgba(30, 58, 95, 0.08);
+
+  /* Refonte « photos en grand » (maquette validée le 23/12/2026).
+     Boutons d'action : dégradé orange foncé. Le blanc sur l'orange vif
+     #F97316 ne fait que 2,8:1 ; sur #CC470D → #B23A0B il dépasse 4,6:1 en
+     tout point du bouton, lisible au soleil sur un écran d'entrée de gamme. */
+  --degrade-action: linear-gradient(180deg, #cc470d 0%, #b23a0b 100%);
+  --ombre-action: 0 12px 26px rgba(234, 88, 12, 0.38);
+  --degrade-nuit: radial-gradient(120% 90% at 100% 0%, #2a4a74 0%, #15294a 45%, #0f2040 100%);
+  --ombre-douce: 0 10px 24px rgba(15, 32, 64, 0.08);
+  --orange-pale: #fff1e6;
+
+  /* Courbes (principes d'Emil Kowalski) : sortie rapide pour tout ce qui
+     arrive, ressort pour les petites confirmations, tiroir iOS pour les
+     feuilles. Seuls transform et opacity sont animés. */
+  --courbe-sortie: cubic-bezier(0.23, 1, 0.32, 1);
+  --courbe-ressort: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --courbe-tiroir: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /*
@@ -48,12 +65,61 @@
 @theme {
   --animate-apparition: apparition 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-halo: halo 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Refonte : entrées en cascade (délai posé par la page), photo qui se
+     pose, carte qui monte de plus loin, feuille qui monte, petite
+     confirmation. La photo dure 1,4 s : un dézoom lent, sans bloquer quoi
+     que ce soit ; tout le reste reste sous 600 ms. */
+  --animate-monte: monte 520ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-photo: photo 1400ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-flou: flou 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-feuille: feuille 420ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  --animate-pop: pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  --animate-fondu: fondu 360ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+
+  @keyframes fondu {
+    from {
+      opacity: 0;
+    }
+  }
 
   /* Seul l'état de départ est décrit : l'arrivée est le style normal de l'élément. */
   @keyframes apparition {
     from {
       opacity: 0;
       transform: translate3d(0, 14px, 0);
+    }
+  }
+
+  @keyframes monte {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 16px, 0);
+    }
+  }
+
+  @keyframes photo {
+    from {
+      transform: scale(1.08);
+    }
+  }
+
+  @keyframes flou {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 28px, 0);
+    }
+  }
+
+  @keyframes feuille {
+    from {
+      transform: translate3d(0, 100%, 0);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
     }
   }
 
@@ -124,4 +190,52 @@
 .overflow-y-auto::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.4);
   border-radius: 4px;
+}
+
+/* ─── Refonte « photos en grand » : utilitaires partagés ─────────────── */
+
+/* Bouton d'action principal : dégradé orange foncé, texte blanc lisible. */
+.bouton-action {
+  background: var(--degrade-action);
+  color: #ffffff;
+  box-shadow: var(--ombre-action);
+}
+.bouton-action:disabled {
+  opacity: 0.6;
+  box-shadow: none;
+}
+
+/* Retour au toucher, sur le site comme dans l'application : le bouton
+   s'enfonce légèrement (0,97, jamais moins : un bouton n'est pas une éponge). */
+.appui {
+  transition: transform 160ms var(--courbe-sortie);
+}
+.appui:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Petite confirmation qui rebondit (favori). */
+.ressort {
+  transition: transform 260ms var(--courbe-ressort);
+}
+.ressort:active {
+  transform: scale(0.85);
+}
+
+/* Photo d'une carte : léger zoom au survol, à la souris seulement. */
+.carte-photo img {
+  transition: transform 400ms var(--courbe-sortie);
+}
+@media (hover: hover) and (pointer: fine) {
+  .carte-photo:hover img {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appui:active:not(:disabled),
+  .ressort:active,
+  .carte-photo:hover img {
+    transform: none;
+  }
 }

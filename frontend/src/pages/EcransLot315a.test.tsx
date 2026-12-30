@@ -104,15 +104,27 @@ const fiche = (extra: Partial<Listing> = {}) => {
 const action = () => conteneur.querySelector(".sticky")!;
 
 describe("ListingDetail", () => {
-  it("photo unique : pas de compteur ; plusieurs : « 1 / n »", async () => {
+  it("photo unique : ni compteur ni vignettes ; plusieurs : « 1 / n » et une vignette par photo", async () => {
     await fiche();
     expect(conteneur.textContent).not.toMatch(/\d \/ \d/);
+    expect(conteneur.querySelector('button[aria-label^="Voir la photo"]')).toBeNull();
+    expect(conteneur.querySelector('button[aria-label$="photo suivante"]')).toBeNull();
     act(() => racine?.unmount());
 
     await fiche({ images: ["a.webp", "b.webp", "c.webp"] });
     expect(conteneur.textContent).toContain("1 / 3");
-    act(() => conteneur.querySelector<HTMLButtonElement>('button[aria-label="Photo suivante"]')!.click());
+    const vignette = (n: number) => conteneur.querySelector<HTMLButtonElement>(`button[aria-label="Voir la photo ${n}"]`)!;
+    act(() => vignette(2).click());
     expect(conteneur.textContent).toContain("2 / 3");
+    expect(vignette(2).getAttribute("aria-pressed")).toBe("true");
+    act(() => racine?.unmount());
+
+    // Au-delà de trois photos : « +n » passe à la suivante.
+    await fiche({ images: ["a.webp", "b.webp", "c.webp", "d.webp", "e.webp"] });
+    const suivante = conteneur.querySelector<HTMLButtonElement>('button[aria-label="+2 : photo suivante"]')!;
+    expect(suivante.textContent).toBe("+2");
+    act(() => suivante.click());
+    expect(conteneur.textContent).toContain("2 / 5");
   });
 
   it("grille des caractéristiques, équipements, retour/partage/favori", async () => {
@@ -196,6 +208,25 @@ describe("ListingsPage", () => {
     );
   });
 
+  it("raccourci de l'accueil : ?type= préfiltre la recherche et compte comme filtre actif", async () => {
+    api.rechercher.mockResolvedValue(page);
+    await ouvrir("/tenant/listings?type=studio", [{ path: "/tenant/listings", Component: ListingsPage }]);
+    expect(api.rechercher).toHaveBeenLastCalledWith(expect.objectContaining({ type: "studio" }));
+    expect(conteneur.querySelector('button[aria-label^="Filtres"]')?.getAttribute("aria-label")).toBe(
+      "Filtres (1 actifs)",
+    );
+  });
+
+  it("réinitialiser retire le type demandé, du filtre comme de l'URL", async () => {
+    api.rechercher.mockResolvedValue(page);
+    const router = await ouvrir("/tenant/listings?type=studio", [{ path: "/tenant/listings", Component: ListingsPage }]);
+    const reinit = [...conteneur.querySelectorAll("button")].find((b) => b.textContent === "Réinitialiser les filtres")!;
+    await act(async () => reinit.click());
+    expect(router.state.location.search).toBe("");
+    expect(api.rechercher).toHaveBeenLastCalledWith(expect.not.objectContaining({ type: "studio" }));
+    expect(conteneur.querySelector('button[aria-label^="Filtres"]')?.getAttribute("aria-label")).toBe("Filtres");
+  });
+
   it("le panneau de filtres s'ouvre en feuille du bas", async () => {
     await ouvrirListe();
     act(() => conteneur.querySelector<HTMLButtonElement>('button[aria-label^="Filtres"]')!.click());
@@ -204,7 +235,7 @@ describe("ListingsPage", () => {
 });
 
 describe("TenantDashboard", () => {
-  it("salutation par le prénom, anneau du score, alerte du numéro, « Pour vous » en cartes compactes", async () => {
+  it("salutation par le prénom, question en titre, types de bien, anneau du score, alerte, « Pour vous » en grille", async () => {
     session.user = locataire(0);
     api.passeport.mockResolvedValue({
       score: 72,
@@ -213,10 +244,16 @@ describe("TenantDashboard", () => {
     api.recommandations.mockResolvedValue({ listings: [annonce()], total: 1, passeport_complet: true });
     await ouvrir("/tenant/dashboard", [{ path: "/tenant/dashboard", Component: TenantDashboard }]);
 
-    expect(conteneur.querySelector("h1")?.textContent).toBe("Aminata");
+    expect(conteneur.querySelector("header")?.textContent).toContain("Bonjour, Aminata !");
+    expect(conteneur.querySelector("h1")?.textContent).toBe("Où voulez-vous habiter ?");
+    expect(conteneur.querySelector('header a[href="/tenant/listings"]')).not.toBeNull();
+    expect(conteneur.querySelector('a[href="/tenant/listings?type=studio"]')?.textContent).toBe("Studio");
     expect(conteneur.querySelector('[aria-label="Score de dossier : 72 sur 100"]')).not.toBeNull();
     expect(conteneur.textContent).toContain("Prochaine étape : vérifier votre numéro");
     expect(conteneur.textContent).toContain("Vérifiez votre numéro de téléphone");
-    expect(conteneur.querySelector(".w-\\[220px\\]")).not.toBeNull();
+    // « Pour vous » : grille de deux colonnes de cartes compactes pleine largeur.
+    const grille = conteneur.querySelector("section[aria-labelledby=\"pour-vous\"] .grid-cols-2")!;
+    expect(grille.querySelector('a[href="/listing/a1"]')).not.toBeNull();
+    expect(grille.firstElementChild?.className).toContain("w-full");
   });
 });

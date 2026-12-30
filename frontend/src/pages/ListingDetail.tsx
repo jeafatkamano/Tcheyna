@@ -11,16 +11,27 @@
  */
 import {
   ArrowLeft,
+  ArrowRight,
+  BedDouble,
+  Building2,
   Calendar,
+  Car,
   CheckCircle,
-  ChevronLeft,
   ChevronRight,
+  Droplet,
   Eye,
   Heart,
   MapPin,
+  Maximize2,
   Share2,
+  ShieldCheck,
+  Snowflake,
+  Sofa,
   Star,
   Users,
+  Wallet,
+  Wifi,
+  Zap,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -29,7 +40,7 @@ import { favorisAPI, listingsAPI, matchesAPI, urlFichier } from "../api";
 import { Avatar } from "../components/Avatar";
 import { BadgeCertifie, BadgeProprietaireVerifie, BadgeVerification } from "../components/BadgeVerification";
 import { Chargement, Erreur, MessageErreur } from "../components/Etats";
-import { Pastille, PastilleCompatibilite } from "../components/Pastille";
+import { PastilleCompatibilite } from "../components/Pastille";
 import { PhotoAnnonce } from "../components/PhotoAnnonce";
 import { useAuth } from "../context/AuthContext";
 import { useAction, useApi } from "../hooks/useApi";
@@ -42,12 +53,12 @@ const TAILLES_CARROUSEL = "100vw";
 const TEXTE_SECONDAIRE = "#475569";
 
 const EQUIPEMENTS = [
-  { cle: "generateur", label: "Groupe électrogène" },
-  { cle: "eau", label: "Eau courante" },
-  { cle: "wifi", label: "WiFi" },
-  { cle: "securite", label: "Gardien / clôture" },
-  { cle: "parking", label: "Parking" },
-  { cle: "climatisation", label: "Climatisation" },
+  { cle: "generateur", label: "Groupe électrogène", icone: Zap },
+  { cle: "eau", label: "Eau courante", icone: Droplet },
+  { cle: "wifi", label: "WiFi", icone: Wifi },
+  { cle: "securite", label: "Gardien / clôture", icone: ShieldCheck },
+  { cle: "parking", label: "Parking", icone: Car },
+  { cle: "climatisation", label: "Climatisation", icone: Snowflake },
 ] as const;
 
 const LIBELLES_CANDIDATURE = {
@@ -59,26 +70,46 @@ const LIBELLES_CANDIDATURE = {
 } as const;
 
 /** Bouton rond blanc posé sur la photo (maquette : 44 px, blanc à 95 %). */
-function BoutonPhoto({ libelle, onClick, children }: { libelle: string; onClick: () => void; children: ReactNode }) {
+function BoutonPhoto({
+  libelle,
+  onClick,
+  children,
+  ressort = false,
+}: {
+  libelle: string;
+  onClick: () => void;
+  children: ReactNode;
+  /** Petite confirmation qui rebondit (favori). */
+  ressort?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={libelle}
-      className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm"
-      style={{ background: "rgba(255,255,255,0.95)", color: "#1E3A5F" }}
+      className={`${ressort ? "ressort" : "appui"} w-11 h-11 rounded-full flex items-center justify-center shadow-sm`}
+      style={{ background: "rgba(255,255,255,0.95)", color: "#0F2040" }}
     >
       {children}
     </button>
   );
 }
 
+/** Titre de section de la fiche, en orange foncé (maquette). */
+function TitreSection({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="m-0 mb-3 font-extrabold" style={{ fontSize: 17, color: "#C2410C" }}>
+      {children}
+    </h2>
+  );
+}
+
 /** Carte blanche d'une section de la fiche. */
 function Section({ titre, children, droite }: { titre: string; children: ReactNode; droite?: ReactNode }) {
   return (
-    <section className="bg-white" style={{ padding: 18, borderRadius: 20 }}>
+    <section className="bg-white" style={{ padding: 18, borderRadius: 20, boxShadow: "var(--ombre-douce)" }}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <h2 className="m-0 font-extrabold" style={{ fontSize: 16, color: "#1E293B" }}>
+        <h2 className="m-0 font-extrabold" style={{ fontSize: 17, color: "#C2410C" }}>
           {titre}
         </h2>
         {droite}
@@ -191,23 +222,37 @@ export function ListingDetail() {
   const libelleAction = listing.est_vente ? "Contacter le vendeur" : "Envoyer ma candidature";
   const lieu = listing.adresse ?? [listing.quartier, listing.ville].filter(Boolean).join(", ");
 
+  // Vignettes du côté droit de la photo (maquette) : trois au plus, puis « +n ».
+  const vignettes = photos.length > 1 ? photos.slice(0, 3) : [];
+  const enPlus = photos.length > 1 ? photos.length - vignettes.length : 0;
+
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: "#F0F4FA" }}>
-      {/* Photo : passe sous la barre d'état */}
-      <div className="relative h-[300px] shrink-0">
-        {/* Pas de lazy : première image visible de la page. */}
-        <PhotoAnnonce
-          url={urlFichier(photos[indexPhoto])}
-          tailles={TAILLES_CARROUSEL}
-          alt={listing.title}
-          width={LARGEUR_REPLI}
-          height={HAUTEUR_REPLI}
-          className="w-full h-full object-cover"
-          decoding="async"
-        />
+      {/* Photo en grand : passe sous la barre d'état, coins du bas arrondis */}
+      <div
+        className="relative h-[440px] shrink-0 overflow-hidden"
+        style={{ borderRadius: "0 0 32px 32px", background: "#0F2040", boxShadow: "0 18px 36px rgba(15,32,64,0.28)" }}
+      >
+        <div className="absolute inset-0 motion-safe:animate-photo">
+          {/* Pas de lazy : première image visible de la page. La clé relance
+              le fondu à chaque changement de photo. */}
+          <PhotoAnnonce
+            key={indexPhoto}
+            url={urlFichier(photos[indexPhoto])}
+            tailles={TAILLES_CARROUSEL}
+            alt={listing.title}
+            width={LARGEUR_REPLI}
+            height={HAUTEUR_REPLI}
+            className="w-full h-full object-cover motion-safe:animate-fondu"
+            decoding="async"
+          />
+        </div>
         <div
-          className="absolute inset-x-0 top-0 h-[120px] pointer-events-none"
-          style={{ background: "linear-gradient(180deg, rgba(15,32,64,0.45) 0%, rgba(15,32,64,0) 100%)" }}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(15,32,64,0.5) 0%, rgba(15,32,64,0) 24%, rgba(15,32,64,0) 42%, rgba(15,32,64,0.92) 100%)",
+          }}
         />
 
         <div
@@ -217,61 +262,120 @@ export function ListingDetail() {
           <BoutonPhoto libelle="Retour" onClick={() => navigate(-1)}>
             <ArrowLeft size={20} aria-hidden="true" />
           </BoutonPhoto>
-          <div className="flex gap-2.5">
-            <BoutonPhoto libelle="Partager l'annonce" onClick={partager}>
-              <Share2 size={19} aria-hidden="true" />
-            </BoutonPhoto>
-            <BoutonPhoto
-              libelle={listing.is_favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
-              onClick={basculerFavori}
-            >
-              <Heart
-                size={20}
-                fill={listing.is_favorite ? "#F97316" : "none"}
-                stroke={listing.is_favorite ? "#F97316" : "#1E3A5F"}
-                aria-hidden="true"
-              />
-            </BoutonPhoto>
-          </div>
+          <BoutonPhoto
+            libelle={listing.is_favorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+            onClick={basculerFavori}
+            ressort
+          >
+            <Heart
+              size={20}
+              fill={listing.is_favorite ? "#EA580C" : "none"}
+              stroke="#EA580C"
+              aria-hidden="true"
+            />
+          </BoutonPhoto>
         </div>
 
-        {photos.length > 1 && (
-          <>
+        {/* Colonne de droite : partage, vignettes, compteur */}
+        <div
+          className="absolute right-3.5 flex flex-col items-center gap-2.5 motion-safe:animate-monte"
+          style={{ top: "calc(74px + var(--inset-haut))", animationDelay: "250ms" }}
+        >
+          <button
+            type="button"
+            onClick={partager}
+            aria-label="Partager l'annonce"
+            className="appui w-12 h-12 rounded-[14px] flex items-center justify-center text-white"
+            style={{ background: "rgba(15,32,64,0.55)", border: "1px solid rgba(255,255,255,0.3)" }}
+          >
+            <Share2 size={19} aria-hidden="true" />
+          </button>
+          {vignettes.map((url, i) => (
             <button
+              key={i}
               type="button"
-              onClick={() => setIndexPhoto((i) => (i === 0 ? photos.length - 1 : i - 1))}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center"
-              style={{ background: "rgba(15,32,64,0.45)", color: "white" }}
-              aria-label="Photo précédente"
+              onClick={() => setIndexPhoto(i)}
+              aria-label={`Voir la photo ${i + 1}`}
+              aria-pressed={indexPhoto === i}
+              className="appui w-12 h-12 p-0 rounded-[14px] overflow-hidden"
+              style={{
+                border: `2px solid ${indexPhoto === i ? "#F97316" : "rgba(255,255,255,0.75)"}`,
+                boxShadow: "0 6px 14px rgba(0,0,0,0.3)",
+                background: "#0F2040",
+              }}
             >
-              <ChevronLeft size={20} aria-hidden="true" />
+              <PhotoAnnonce
+                url={urlFichier(url)}
+                tailles="48px"
+                alt=""
+                width={LARGEUR_REPLI}
+                height={HAUTEUR_REPLI}
+                className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
             </button>
+          ))}
+          {enPlus > 0 && (
             <button
               type="button"
               onClick={() => setIndexPhoto((i) => (i === photos.length - 1 ? 0 : i + 1))}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center"
-              style={{ background: "rgba(15,32,64,0.45)", color: "white" }}
-              aria-label="Photo suivante"
+              aria-label={`+${enPlus} : photo suivante`}
+              className="appui w-12 h-12 rounded-[14px] flex items-center justify-center text-white font-bold"
+              style={{ background: "rgba(15,32,64,0.6)", border: "1px solid rgba(255,255,255,0.3)", fontSize: 13 }}
             >
-              <ChevronRight size={20} aria-hidden="true" />
+              +{enPlus}
             </button>
+          )}
+          {photos.length > 1 && (
             <span
-              className="absolute right-4 rounded-full text-white font-bold"
-              style={{ bottom: 40, padding: "5px 10px", background: "rgba(15,32,64,0.7)", fontSize: 12 }}
+              className="rounded-full text-white font-bold"
+              style={{ padding: "4px 9px", background: "rgba(15,32,64,0.7)", fontSize: 11 }}
               aria-live="polite"
             >
               <span className="sr-only">Photo </span>
               {indexPhoto + 1} / {photos.length}
             </span>
-          </>
-        )}
+          )}
+        </div>
+
+        {/* Titre et prix posés sur la photo */}
+        <div
+          className="absolute left-5 bottom-6 text-white motion-safe:animate-monte"
+          style={{ right: photos.length > 1 ? 84 : 20, animationDelay: "180ms" }}
+        >
+          <div className="flex flex-wrap gap-2 mb-2.5">
+            {listing.is_certified && <BadgeCertifie size="sm" />}
+            <PastilleCompatibilite score={listing.score_compatibilite} />
+            {listing.est_vente && (
+              <span
+                className="rounded-full font-bold text-white"
+                style={{ padding: "5px 10px", background: "#1D4ED8", fontSize: 12 }}
+              >
+                {labelTransaction(true)}
+              </span>
+            )}
+          </div>
+          <h1 className="m-0 font-extrabold" style={{ fontSize: 27, lineHeight: 1.15, letterSpacing: "-0.3px" }}>
+            {listing.title}
+          </h1>
+          <p className="m-0 mt-1.5 flex items-center gap-1.5" style={{ fontSize: 13, color: "rgba(255,255,255,0.85)" }}>
+            <MapPin size={15} className="shrink-0" aria-hidden="true" />
+            {lieu}
+          </p>
+          <p className="m-0 mt-2 font-extrabold" style={{ fontSize: 22 }}>
+            {formatMontant(listing.prix, listing.devise)}
+            {!listing.est_vente && (
+              <span className="font-medium" style={{ fontSize: 13, color: "rgba(255,255,255,0.8)" }}>
+                {" "}
+                /mois
+              </span>
+            )}
+          </p>
+        </div>
       </div>
 
-      {/* Fiche : remonte sur la photo */}
-      <div
-        className="relative grow flex flex-col gap-4 px-5 pb-5"
-        style={{ marginTop: -24, paddingTop: 22, borderRadius: "26px 26px 0 0", background: "#F0F4FA" }}
-      >
+      <div className="relative grow flex flex-col gap-5 px-5 pt-5 pb-6">
         {partage && (
           <div
             role="status"
@@ -282,69 +386,77 @@ export function ListingDetail() {
           </div>
         )}
 
+        <p className="m-0 flex items-center gap-3" style={{ fontSize: 12, color: TEXTE_SECONDAIRE }}>
+          <span className="flex items-center gap-1">
+            <Eye size={12} aria-hidden="true" />
+            {listing.views_count} vue{listing.views_count > 1 ? "s" : ""}
+          </span>
+          <span className="flex items-center gap-1">
+            <Users size={12} aria-hidden="true" />
+            {listing.nb_candidatures} candidature{listing.nb_candidatures > 1 ? "s" : ""}
+          </span>
+          {listing.adresse_masquee && <span>· adresse après acceptation</span>}
+        </p>
+
+        {/* En bref */}
+        <div className="motion-safe:animate-monte" style={{ animationDelay: "300ms" }}>
+          <TitreSection>En bref</TitreSection>
+          <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-3.5">
+            {[
+              { label: "Surface", valeur: listing.superficie ? `${listing.superficie} m²` : "—", icone: Maximize2 },
+              { label: "Pièces", valeur: listing.nb_pieces != null ? String(listing.nb_pieces) : "—", icone: BedDouble },
+              { label: "Étage", valeur: etage(listing.etage), icone: Building2 },
+              { label: "Meublé", valeur: listing.meuble ? "Oui" : "Non", icone: Sofa },
+            ].map((c) => (
+              <div key={c.label} className="flex items-center gap-2.5 flex-row-reverse justify-end">
+                <div className="min-w-0 flex flex-col-reverse">
+                  <dt style={{ fontSize: 11, color: TEXTE_SECONDAIRE }}>{c.label}</dt>
+                  <dd className="m-0 font-extrabold" style={{ fontSize: 15, color: "#1E293B" }}>
+                    {c.valeur}
+                  </dd>
+                </div>
+                <span
+                  className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center"
+                  style={{ background: "var(--orange-pale)" }}
+                  aria-hidden="true"
+                >
+                  <c.icone size={17} color="#EA580C" />
+                </span>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        {/* Description */}
         <div>
-          <div className="flex flex-wrap gap-2 mb-2.5">
-            {listing.is_certified && <BadgeCertifie size="sm" />}
-            <PastilleCompatibilite score={listing.score_compatibilite} surClair />
-            {listing.est_vente && (
-              <span
-                className="rounded-full font-bold text-white"
-                style={{ padding: "5px 10px", background: "#1D4ED8", fontSize: 12 }}
-              >
-                {labelTransaction(true)}
-              </span>
-            )}
-          </div>
-          <h1 className="m-0 font-extrabold" style={{ fontSize: 24, lineHeight: 1.2, color: "#1E293B" }}>
-            {listing.title}
-          </h1>
-          <p className="m-0 mt-1.5 flex items-center gap-1.5" style={{ fontSize: 14, color: TEXTE_SECONDAIRE }}>
-            <MapPin size={16} className="shrink-0" aria-hidden="true" />
-            {lieu}
-            {listing.adresse_masquee && " · adresse après acceptation"}
-          </p>
-          <p className="m-0 mt-1.5 flex items-center gap-3" style={{ fontSize: 12, color: TEXTE_SECONDAIRE }}>
-            <span className="flex items-center gap-1">
-              <Eye size={12} aria-hidden="true" />
-              {listing.views_count} vue{listing.views_count > 1 ? "s" : ""}
-            </span>
-            <span className="flex items-center gap-1">
-              <Users size={12} aria-hidden="true" />
-              {listing.nb_candidatures} candidature{listing.nb_candidatures > 1 ? "s" : ""}
-            </span>
+          <TitreSection>Description</TitreSection>
+          <p className="m-0 leading-relaxed whitespace-pre-line" style={{ fontSize: 14, color: "#334155" }}>
+            {listing.description}
           </p>
         </div>
 
-        {/* Caractéristiques */}
-        <dl className="m-0 grid grid-cols-4 gap-2">
-          {[
-            { label: "Surface", valeur: listing.superficie ? `${listing.superficie} m²` : "—" },
-            { label: "Pièces", valeur: listing.nb_pieces != null ? String(listing.nb_pieces) : "—" },
-            { label: "Étage", valeur: etage(listing.etage) },
-            { label: "Meublé", valeur: listing.meuble ? "Oui" : "Non" },
-          ].map((c) => (
-            <div key={c.label} className="bg-white text-center flex flex-col-reverse" style={{ padding: "12px 6px", borderRadius: 16 }}>
-              <dt style={{ fontSize: 11, color: TEXTE_SECONDAIRE, marginTop: 2 }}>{c.label}</dt>
-              <dd className="m-0 font-extrabold" style={{ fontSize: 15, color: "#1E3A5F" }}>
-                {c.valeur}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        {/* Équipements */}
+        {/* Équipements : ronds bleu nuit, comme la maquette */}
         {equipementsActifs.length > 0 && (
           <div>
-            <h2 className="m-0 mb-2.5 font-extrabold" style={{ fontSize: 16, color: "#1E293B" }}>
-              Équipements
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {equipementsActifs.map((eq) => (
-                <Pastille key={eq.cle} forme="etiquette">
-                  {eq.label}
-                </Pastille>
+            <TitreSection>Équipements</TitreSection>
+            <ul className="m-0 p-0 list-none grid grid-cols-3 gap-y-4">
+              {equipementsActifs.map((eq, i) => (
+                <li
+                  key={eq.cle}
+                  className="flex flex-col items-center gap-2 text-center motion-safe:animate-pop"
+                  style={{ animationDelay: `${80 + i * 50}ms` }}
+                >
+                  <span
+                    className="w-14 h-14 rounded-full flex items-center justify-center"
+                    style={{ background: "#0F2040", boxShadow: "0 8px 16px rgba(15,32,64,0.22)" }}
+                    aria-hidden="true"
+                  >
+                    <eq.icone size={22} color="#ffffff" />
+                  </span>
+                  <span style={{ fontSize: 12, color: "#334155" }}>{eq.label}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
 
@@ -375,7 +487,7 @@ export function ListingDetail() {
                       style={{
                         width: `${(detail.points / detail.max) * 100}%`,
                         background:
-                          detail.points === detail.max ? "#10B981" : detail.points > 0 ? "#F97316" : "#E2E8F0",
+                          detail.points === detail.max ? "#10B981" : detail.points > 0 ? "#EA580C" : "#E2E8F0",
                       }}
                     />
                   </div>
@@ -384,13 +496,6 @@ export function ListingDetail() {
             </div>
           </Section>
         )}
-
-        {/* Description */}
-        <Section titre="Description">
-          <p className="m-0 text-sm leading-relaxed whitespace-pre-line" style={{ color: "#334155" }}>
-            {listing.description}
-          </p>
-        </Section>
 
         {/* Disponibilité */}
         {listing.disponible_a_partir && (
@@ -405,11 +510,36 @@ export function ListingDetail() {
           </div>
         )}
 
+        {/* Localisation */}
+        <div>
+          <TitreSection>Localisation</TitreSection>
+          <div className="bg-white flex items-start gap-3" style={{ padding: 16, borderRadius: 18, boxShadow: "var(--ombre-douce)" }}>
+            <span
+              className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center"
+              style={{ background: "#0F2040" }}
+              aria-hidden="true"
+            >
+              <MapPin size={19} color="#ffffff" />
+            </span>
+            <div className="min-w-0">
+              <p className="m-0 font-bold" style={{ fontSize: 14, color: "#1E293B" }}>
+                {lieu}
+              </p>
+              {listing.adresse_masquee && (
+                <p className="m-0 mt-1" style={{ fontSize: 12, lineHeight: 1.5, color: TEXTE_SECONDAIRE }}>
+                  Zone approximative. L'adresse exacte vous est donnée quand le propriétaire accepte votre
+                  candidature.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Propriétaire */}
         {listing.landlord && (
           <Section titre="Propriétaire">
-            <Link to={`/profil/${listing.landlord.id}`} className="flex items-center gap-4 no-underline">
-              <Avatar nom={listing.landlord.full_name} url={listing.landlord.avatar_url} taille={56} forme="rond" />
+            <Link to={`/profil/${listing.landlord.id}`} className="appui flex items-center gap-4 no-underline">
+              <Avatar nom={listing.landlord.full_name} url={listing.landlord.avatar_url} taille={52} forme="rond" />
               <div className="flex-1 min-w-0">
                 <p className="m-0 font-bold" style={{ color: "#1E293B" }}>
                   {listing.landlord.full_name}
@@ -458,28 +588,37 @@ export function ListingDetail() {
 
         {/* Coût d'entrée */}
         {!listing.est_vente && (
-          <div style={{ padding: 16, borderRadius: 20, background: "#FFF7ED", border: "1.5px solid #FED7AA" }}>
-            <p className="m-0 text-sm font-semibold mb-2" style={{ color: "#92400E" }}>
-              Coût d'entrée estimé
-            </p>
-            <div className="flex flex-col gap-1.5">
-              <Ligne label="Premier loyer" valeur={formatMontant(listing.prix, listing.devise)} />
-              {listing.charges > 0 && <Ligne label="Charges" valeur={formatMontant(listing.charges, listing.devise)} />}
-              {listing.caution != null && (
-                <Ligne label="Dépôt de garantie" valeur={formatMontant(listing.caution, listing.devise)} />
-              )}
+          <div>
+            <TitreSection>Coût d'entrée estimé</TitreSection>
+            <div className="bg-white" style={{ padding: 16, borderRadius: 18, boxShadow: "var(--ombre-douce)" }}>
+              <div className="flex items-center gap-3.5">
+                <span
+                  className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center"
+                  style={{ background: "var(--orange-pale)" }}
+                  aria-hidden="true"
+                >
+                  <Wallet size={20} color="#EA580C" />
+                </span>
+                <div>
+                  <p className="m-0 font-extrabold" style={{ fontSize: 19, color: "#1E293B" }}>
+                    {formatMontant(listing.cout_entree, listing.devise)}
+                  </p>
+                  <p className="m-0" style={{ fontSize: 12, color: TEXTE_SECONDAIRE }}>
+                    Total à prévoir à l'entrée
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 mt-3.5 pt-3.5" style={{ borderTop: "1px dashed #E2E8F0" }}>
+                <Ligne label="Premier loyer" valeur={formatMontant(listing.prix, listing.devise)} />
+                {listing.charges > 0 && <Ligne label="Charges" valeur={formatMontant(listing.charges, listing.devise)} />}
+                {listing.caution != null && (
+                  <Ligne label="Dépôt de garantie" valeur={formatMontant(listing.caution, listing.devise)} />
+                )}
+              </div>
+              <p className="m-0 text-xs mt-3 leading-relaxed" style={{ color: TEXTE_SECONDAIRE }}>
+                À régler directement au propriétaire : Tcheyna n'encaisse ni la caution ni le loyer.
+              </p>
             </div>
-            <div className="border-t border-orange-200 mt-2.5 pt-2.5 flex justify-between">
-              <span className="text-sm font-semibold" style={{ color: "#9A3412" }}>
-                Total
-              </span>
-              <span className="text-sm font-bold" style={{ color: "#7C2D12" }}>
-                {formatMontant(listing.cout_entree, listing.devise)}
-              </span>
-            </div>
-            <p className="m-0 text-xs mt-2.5 leading-relaxed" style={{ color: "#C2410C" }}>
-              À régler directement au propriétaire : Tcheyna n'encaisse ni la caution ni le loyer.
-            </p>
           </div>
         )}
       </div>
@@ -490,7 +629,8 @@ export function ListingDetail() {
         style={{
           padding: "14px 20px",
           paddingBottom: "calc(14px + var(--inset-bas))",
-          boxShadow: "0 -8px 24px rgba(15,32,64,0.08)",
+          borderRadius: "24px 24px 0 0",
+          boxShadow: "0 -10px 28px rgba(15,32,64,0.1)",
         }}
       >
         {formulaireOuvert ? (
@@ -514,7 +654,7 @@ export function ListingDetail() {
               <button
                 type="button"
                 onClick={() => setFormulaireOuvert(false)}
-                className="flex-1 h-[54px] rounded-2xl font-bold"
+                className="appui flex-1 h-[54px] rounded-2xl font-bold"
                 style={{ background: "#F0F4FA", color: TEXTE_SECONDAIRE }}
               >
                 Annuler
@@ -523,8 +663,8 @@ export function ListingDetail() {
                 type="button"
                 onClick={envoyerCandidature}
                 disabled={candidature.enCours}
-                className="flex-[2] h-[54px] rounded-2xl font-bold text-white disabled:opacity-60"
-                style={{ background: "#F97316", fontSize: 15 }}
+                className="bouton-action appui flex-[2] h-[54px] rounded-2xl font-bold"
+                style={{ fontSize: 15 }}
               >
                 {candidature.enCours ? "Envoi…" : libelleAction}
               </button>
@@ -533,7 +673,7 @@ export function ListingDetail() {
         ) : (
           <div className="flex items-center gap-3.5">
             <div className="shrink-0">
-              <div className="font-extrabold" style={{ fontSize: 18, color: "#1E3A5F" }}>
+              <div className="font-extrabold" style={{ fontSize: 18, color: "#C2410C" }}>
                 {formatMontantCourt(listing.prix, listing.devise)}
               </div>
               <div style={{ fontSize: 12, color: TEXTE_SECONDAIRE }}>
@@ -581,7 +721,7 @@ function Action({
   libelle: string;
   onOuvrir: () => void;
 }) {
-  const bouton = "w-full h-[54px] rounded-2xl font-bold text-white flex items-center justify-center text-center";
+  const bouton = "appui w-full h-[54px] rounded-2xl font-bold text-white flex items-center justify-center text-center";
 
   if (listing.is_owner) {
     return (
@@ -605,7 +745,7 @@ function Action({
   }
   if (!connecte) {
     return (
-      <Link to="/inscription" className={`${bouton} px-3 leading-tight`} style={{ background: "#F97316", fontSize: 14 }}>
+      <Link to="/inscription" className={`${bouton} bouton-action px-3 leading-tight`} style={{ fontSize: 14 }}>
         {listing.est_vente ? "Créer un compte pour contacter le vendeur" : "Créer un compte pour candidater"}
       </Link>
     );
@@ -634,8 +774,14 @@ function Action({
     );
   }
   return (
-    <button type="button" onClick={onOuvrir} className={bouton} style={{ background: "#F97316", fontSize: 15 }}>
+    <button
+      type="button"
+      onClick={onOuvrir}
+      className={`${bouton} bouton-action justify-between px-5`}
+      style={{ fontSize: 15 }}
+    >
       {libelle}
+      <ArrowRight size={19} strokeWidth={2.4} aria-hidden="true" />
     </button>
   );
 }
@@ -643,10 +789,10 @@ function Action({
 function Ligne({ label, valeur }: { label: string; valeur: string }) {
   return (
     <div className="flex justify-between">
-      <span className="text-xs" style={{ color: "#C2410C" }}>
+      <span className="text-xs" style={{ color: TEXTE_SECONDAIRE }}>
         {label}
       </span>
-      <span className="text-xs font-bold" style={{ color: "#7C2D12" }}>
+      <span className="text-xs font-bold" style={{ color: "#1E293B" }}>
         {valeur}
       </span>
     </div>

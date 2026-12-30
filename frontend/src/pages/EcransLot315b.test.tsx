@@ -279,19 +279,15 @@ describe("OwnerProfile", () => {
 });
 
 describe("Layout, navigation du bas", () => {
-  it("cinq onglets, l'actif annoncé, badge des messages non lus", async () => {
+  it("cinq onglets (Annonces au centre), l'actif annoncé, badge des messages non lus", async () => {
     await ouvrir("/tenant/dashboard", [
       { element: <Layout />, children: [{ path: "/tenant/dashboard", element: <Outlet /> }] },
     ]);
     const nav = conteneur.querySelector('nav[aria-label="Navigation principale"]')!;
     const onglets = [...nav.querySelectorAll("a")];
-    expect(onglets.map((a) => a.textContent?.replace(/\d+ non lus/, "").trim())).toEqual([
-      "Accueil",
-      "Annonces",
-      "Candidatures",
-      "Messages",
-      "Profil",
-    ]);
+    // Nom accessible : libellé masqué des icônes, ou aria-label du bouton central.
+    const nom = (a: HTMLAnchorElement) => a.getAttribute("aria-label") ?? a.textContent?.replace(/\d+ non lus/, "").trim();
+    expect(onglets.map(nom)).toEqual(["Accueil", "Candidatures", "Annonces", "Messages", "Profil"]);
     expect(onglets[0].getAttribute("aria-current")).toBe("page");
     expect(onglets[1].hasAttribute("aria-current")).toBe(false);
     expect(onglets[3].textContent).toContain("3 non lus");

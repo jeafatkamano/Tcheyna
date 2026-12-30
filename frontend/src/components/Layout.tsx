@@ -4,6 +4,7 @@
  */
 import {
   Bell,
+  Building2,
   ChevronRight,
   Heart,
   Home,
@@ -30,18 +31,20 @@ import { BadgeVerification } from "./BadgeVerification";
 import { CoqueContext, type PoigneeRoute } from "./coque";
 import { Chargement } from "./Etats";
 
+// `central` : l'action principale de l'espace, en bouton rond orange au
+// milieu de la barre du bas (refonte « photos en grand »).
 const NAV_LOCATAIRE = [
   { path: "/tenant/dashboard", icon: Home, label: "Accueil" },
-  { path: "/tenant/listings", icon: Search, label: "Annonces" },
   { path: "/tenant/matches", icon: Users, label: "Candidatures" },
+  { path: "/tenant/listings", icon: Search, label: "Annonces", central: true },
   { path: "/messages", icon: MessageSquare, label: "Messages", compteur: "messages" as const },
   { path: "/tenant/profile", icon: UserIcon, label: "Profil" },
 ];
 
 const NAV_PROPRIETAIRE = [
   { path: "/owner/dashboard", icon: Home, label: "Accueil" },
-  { path: "/owner/listings", icon: Search, label: "Mes biens" },
   { path: "/owner/matches", icon: Users, label: "Candidats" },
+  { path: "/owner/listings", icon: Building2, label: "Mes biens", central: true },
   { path: "/messages", icon: MessageSquare, label: "Messages", compteur: "messages" as const },
   { path: "/owner/profile", icon: UserIcon, label: "Profil" },
 ];
@@ -258,49 +261,82 @@ export function Layout() {
           </div>
         )}
 
-        <main className="flex-1" style={{ paddingBottom: "calc(72px + var(--inset-bas))" }}>
+        <main className="flex-1" style={{ paddingBottom: "calc(104px + var(--inset-bas))" }}>
           <Outlet />
         </main>
 
-        {/* Navigation basse (maquette, lot 3.15b) : au-dessus de la barre de gestes. */}
-        <nav
-          aria-label="Navigation principale"
-          className="fixed bottom-0 left-0 right-0 z-30 flex"
-          style={{ background: "#1E3A5F", padding: "8px 4px", paddingBottom: "calc(8px + var(--inset-bas))" }}
+        {/* Navigation basse (refonte) : barre blanche flottante, au-dessus de
+            la barre de gestes ; l'action principale en rond orange au centre.
+            Icônes seules à l'écran, libellés lus par les lecteurs d'écran. */}
+        <div
+          className="fixed left-0 right-0 bottom-0 z-30 px-3 pointer-events-none"
+          style={{ paddingBottom: "calc(12px + var(--inset-bas))" }}
         >
-          {nav.map((item) => {
-            const actif = estActif(item.path);
-            const badge = item.compteur === "messages" ? messagesNonLus : 0;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                viewTransition={transitionPage()}
-                aria-current={actif ? "page" : undefined}
-                className="relative flex-1 min-w-0 min-h-11 flex flex-col items-center justify-center gap-1 py-1.5"
-                style={{
-                  // Libellé actif en orange clair : l'orange de la maquette
-                  // n'atteint pas 4,5:1 sur le bleu nuit pour un texte de 11 px.
-                  color: actif ? "#FB923C" : "rgba(255,255,255,0.7)",
-                }}
-              >
-                <item.icon size={22} color={actif ? "#F97316" : "currentColor"} aria-hidden="true" />
-                {badge > 0 && (
+          <nav
+            aria-label="Navigation principale"
+            className="pointer-events-auto mx-auto max-w-lg h-[68px] flex items-center bg-white motion-safe:animate-monte"
+            style={{ borderRadius: 26, boxShadow: "0 12px 32px rgba(15,32,64,0.16)", animationDelay: "120ms" }}
+          >
+            {nav.map((item) => {
+              const actif = estActif(item.path);
+              const badge = item.compteur === "messages" ? messagesNonLus : 0;
+              if ("central" in item && item.central) {
+                return (
+                  <div key={item.path} className="flex-1 flex flex-col items-center">
+                    <Link
+                      to={item.path}
+                      viewTransition={transitionPage()}
+                      aria-current={actif ? "page" : undefined}
+                      aria-label={item.label}
+                      className="bouton-action appui w-[60px] h-[60px] -mt-8 rounded-full flex items-center justify-center"
+                      // Actif : anneau bleu nuit autour du rond orange, en plus du point.
+                      style={{
+                        border: "5px solid #F0F4FA",
+                        outline: actif ? "2px solid #0F2040" : "none",
+                        outlineOffset: -1,
+                      }}
+                    >
+                      <item.icon size={24} strokeWidth={2.5} aria-hidden="true" />
+                    </Link>
+                    <span
+                      className="w-[5px] h-[5px] mt-1 rounded-full transition-opacity"
+                      style={{ background: "#0F2040", opacity: actif ? 1 : 0 }}
+                      data-point-actif={actif ? "oui" : "non"}
+                      aria-hidden="true"
+                    />
+                  </div>
+                );
+              }
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  viewTransition={transitionPage()}
+                  aria-current={actif ? "page" : undefined}
+                  className="relative flex-1 min-w-0 h-full flex flex-col items-center justify-center gap-1"
+                  style={{ color: actif ? "#0F2040" : "#64748B" }}
+                >
+                  <item.icon size={23} strokeWidth={actif ? 2.4 : 2} aria-hidden="true" />
                   <span
-                    className="absolute min-w-4 h-4 px-1 rounded-full text-white flex items-center justify-center font-extrabold"
-                    style={{ top: 2, left: "50%", marginLeft: 6, background: "#F97316", fontSize: 10 }}
-                  >
-                    {badge > 9 ? "9+" : badge}
-                    <span className="sr-only"> non lus</span>
-                  </span>
-                )}
-                <span className="truncate max-w-full" style={{ fontSize: 11, fontWeight: actif ? 700 : 600 }}>
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
+                    className="w-[5px] h-[5px] rounded-full transition-opacity"
+                    style={{ background: "#0F2040", opacity: actif ? 1 : 0 }}
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only">{item.label}</span>
+                  {badge > 0 && (
+                    <span
+                      className="absolute min-w-4 h-4 px-1 rounded-full text-white flex items-center justify-center font-extrabold"
+                      style={{ top: 10, left: "50%", marginLeft: 4, background: "#C2410C", fontSize: 10 }}
+                    >
+                      {badge > 9 ? "9+" : badge}
+                      <span className="sr-only"> non lus</span>
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
       </div>
     </CoqueContext.Provider>
   );

@@ -1,11 +1,13 @@
 /**
  * TenantDashboard.tsx — Accueil du locataire (maquette Accueil, lot 3.15a).
  *
- * En-tête bleu nuit arrondi (avatar qui ouvre le menu, « Bonjour, <prénom> »,
- * cloche), carte « Score de dossier » qui chevauche l'en-tête, alerte du
- * numéro à vérifier, deux raccourcis, « Pour vous » en défilement horizontal.
+ * Refonte « photos en grand » (maquette validée le 23/12/2026) : en-tête bleu
+ * nuit arrondi (avatar qui ouvre le menu, « Bonjour, <prénom> ! », cloche),
+ * « Où voulez-vous habiter ? » et la barre de recherche ; puis les types de
+ * bien, le score de dossier, l'alerte du numéro à vérifier, et « Pour vous »
+ * en grille de deux colonnes.
  */
-import { ChevronRight, ClipboardList, Search, ShieldAlert } from "lucide-react";
+import { ArrowRight, BedDouble, Building2, ChevronRight, DoorOpen, Home, Search, ShieldAlert } from "lucide-react";
 import { Link } from "react-router";
 
 import { favorisAPI, listingsAPI, passportAPI, type Listing } from "../../api";
@@ -18,6 +20,14 @@ import { useApi } from "../../hooks/useApi";
 import { transitionPage } from "../../lib/transitions";
 
 const TEXTE_SECONDAIRE = "#475569";
+
+/** Raccourcis « Type de bien » : ouvrent la recherche déjà filtrée (?type=). */
+const TYPES_RAPIDES = [
+  { valeur: "appartement", label: "Appartement", icone: Building2 },
+  { valeur: "maison", label: "Maison", icone: Home },
+  { valeur: "studio", label: "Studio", icone: BedDouble },
+  { valeur: "chambre", label: "Chambre", icone: DoorOpen },
+] as const;
 
 /** Anneau de progression du score de dossier (maquette : 76 px, orange). */
 function AnneauScore({ score }: { score: number }) {
@@ -76,37 +86,78 @@ export function TenantDashboard() {
     <div className="pb-6">
       <EnTetePage
         arrondi
-        chevauchement={54}
         gauche={<BoutonMenuAvatar nom={user?.full_name} url={user?.avatar_url} />}
         titre={
-          <div className="min-w-0">
-            <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.78)" }}>
-              Bonjour,
-            </p>
-            <h1 className="m-0 font-extrabold truncate" style={{ fontSize: 20 }}>
-              {prenom}
-            </h1>
-          </div>
+          <p className="m-0 truncate" style={{ fontSize: 14, color: "rgba(255,255,255,0.85)" }}>
+            Bonjour, {prenom} !
+          </p>
         }
         droite={<BoutonNotifications />}
       >
-        <div>
-          <BadgeVerification level={niveau} size="sm" />
-        </div>
+        <h1 className="m-0 font-extrabold" style={{ fontSize: 28, lineHeight: 1.18, letterSpacing: "-0.4px" }}>
+          Où voulez-vous <br />
+          habiter ?
+        </h1>
+        <Link
+          to="/tenant/listings"
+          viewTransition={transitionPage()}
+          className="appui h-[52px] flex items-center justify-between bg-white no-underline"
+          style={{ borderRadius: 16, padding: "0 7px 0 18px" }}
+        >
+          <span style={{ fontSize: 14, color: "#64748B" }}>Cherchez un quartier : Kipé, Nongo…</span>
+          <span
+            className="w-[38px] h-[38px] rounded-xl flex items-center justify-center"
+            style={{ background: "var(--orange-pale)" }}
+          >
+            <Search size={18} strokeWidth={2.4} color="#EA580C" aria-hidden="true" />
+          </span>
+        </Link>
       </EnTetePage>
 
-      <div className="px-5 flex flex-col gap-4" style={{ marginTop: -52 }}>
+      <div className="px-5 pt-5 flex flex-col gap-4">
+        {/* Type de bien : raccourcis vers la recherche filtrée */}
+        <section aria-labelledby="types-bien" className="motion-safe:animate-monte" style={{ animationDelay: "60ms" }}>
+          <h2 id="types-bien" className="m-0 mb-3 font-extrabold" style={{ fontSize: 17, color: "#1E293B" }}>
+            Type de bien
+          </h2>
+          <div
+            className="flex gap-2.5 -mr-5 pr-5 pb-1 overflow-x-auto [&::-webkit-scrollbar]:hidden"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {TYPES_RAPIDES.map((t) => (
+              <Link
+                key={t.valeur}
+                to={`/tenant/listings?type=${t.valeur}`}
+                viewTransition={transitionPage()}
+                className="appui shrink-0 h-[46px] inline-flex items-center gap-2 bg-white font-bold no-underline"
+                style={{ padding: "0 14px 0 6px", borderRadius: 14, boxShadow: "var(--ombre-douce)", fontSize: 13, color: "#0F2040" }}
+              >
+                <span
+                  className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center"
+                  style={{ background: "var(--orange-pale)" }}
+                >
+                  <t.icone size={18} color="#EA580C" aria-hidden="true" />
+                </span>
+                {t.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+
         {/* Score de dossier et prochaine étape */}
         <Link
           to="/tenant/profile"
-          className="flex items-center gap-4 bg-white no-underline"
-          style={{ padding: 18, borderRadius: 22, boxShadow: "0 10px 30px rgba(15,32,64,0.12)", color: "#1E293B" }}
+          className="appui flex items-center gap-4 bg-white no-underline motion-safe:animate-monte"
+          style={{ padding: 16, borderRadius: 22, boxShadow: "var(--ombre-douce)", color: "#1E293B", animationDelay: "110ms" }}
         >
           <AnneauScore score={score} />
           <div className="min-w-0">
-            <p className="m-0 font-extrabold" style={{ fontSize: 15, color: "#1E3A5F" }}>
-              Score de dossier
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 font-extrabold" style={{ fontSize: 15, color: "#1E3A5F" }}>
+                Score de dossier
+              </p>
+              <BadgeVerification level={niveau} size="sm" />
+            </div>
             {prochaineEtape ? (
               <>
                 <p className="m-0 mt-1" style={{ fontSize: 13, lineHeight: 1.4, color: TEXTE_SECONDAIRE }}>
@@ -128,7 +179,7 @@ export function TenantDashboard() {
         {niveau === 0 && (
           <Link
             to="/tenant/profile"
-            className="flex items-center gap-3 no-underline"
+            className="appui flex items-center gap-3 no-underline"
             style={{ padding: 16, borderRadius: 18, background: "#FFF7ED", border: "1.5px solid #FED7AA" }}
           >
             <span
@@ -149,49 +200,27 @@ export function TenantDashboard() {
           </Link>
         )}
 
-        {/* Raccourcis */}
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { to: "/tenant/listings", icone: Search, fond: "#FFF7ED", couleur: "#C2410C", texte: "Rechercher" },
-            { to: "/tenant/matches", icone: ClipboardList, fond: "#EFF6FF", couleur: "#1E3A5F", texte: "Candidatures" },
-          ].map((r) => (
-            <Link
-              key={r.to}
-              to={r.to}
-              viewTransition={transitionPage()}
-              className="flex items-center gap-2.5 bg-white font-bold no-underline"
-              style={{ padding: 14, borderRadius: 18, color: "#1E3A5F", fontSize: 14 }}
-            >
-              <span
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: r.fond }}
-              >
-                <r.icone size={18} color={r.couleur} aria-hidden="true" />
-              </span>
-              {r.texte}
-            </Link>
-          ))}
-        </div>
-
-        {/* Recommandations */}
+        {/* Recommandations : deux colonnes, comme la maquette */}
         <section aria-labelledby="pour-vous" className="flex flex-col gap-3">
           <div className="flex items-center justify-between mt-1">
-            <h2 id="pour-vous" className="m-0 font-extrabold" style={{ fontSize: 18, color: "#1E293B" }}>
+            <h2 id="pour-vous" className="m-0 font-extrabold" style={{ fontSize: 17, color: "#1E293B" }}>
               Pour vous
             </h2>
             <Link
               to="/tenant/listings"
-              className="min-h-11 inline-flex items-center font-bold no-underline"
-              style={{ fontSize: 14, color: "#C2410C" }}
+              viewTransition={transitionPage()}
+              className="min-h-11 inline-flex items-center gap-1 font-semibold no-underline"
+              style={{ fontSize: 13, color: "#475569" }}
             >
-              Tout voir →
+              Tout voir
+              <ArrowRight size={14} strokeWidth={2.4} aria-hidden="true" />
             </Link>
           </div>
 
           {recommandations.chargement ? (
-            <div className="flex gap-3 -mr-5 overflow-hidden" aria-hidden="true">
+            <div className="grid grid-cols-2 gap-3.5" aria-hidden="true">
               {[0, 1].map((i) => (
-                <div key={i} className="w-[220px] h-[200px] shrink-0 rounded-[20px] bg-white animate-pulse" />
+                <div key={i} className="h-[240px] rounded-[22px] bg-white animate-pulse" />
               ))}
             </div>
           ) : recommandations.erreur ? (
@@ -211,12 +240,16 @@ export function TenantDashboard() {
               }
             />
           ) : (
-            <div
-              className="flex gap-3 -mr-5 pr-5 pb-2 overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
-              style={{ scrollbarWidth: "none" }}
-            >
-              {recommandations.data.listings.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} onToggleFavori={basculerFavori} compacte />
+            <div className="grid grid-cols-2 gap-3.5">
+              {recommandations.data.listings.map((listing, i) => (
+                <ListingCard
+                  key={listing.id}
+                  listing={listing}
+                  onToggleFavori={basculerFavori}
+                  compacte
+                  grille
+                  delaiEntree={160 + Math.min(i, 5) * 60}
+                />
               ))}
             </div>
           )}
