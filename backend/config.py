@@ -8,7 +8,7 @@ poste de développement, jamais pour la production.
 import logging
 import os
 from datetime import timedelta
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from dotenv import load_dotenv
 
@@ -63,7 +63,9 @@ class Config:
     #     login et register va de 1× à 2× le quota affiché.
     # Le quota d'envoi de SMS, qui coûte de l'argent, est compté en base et ne
     # dépend pas de ce stockage.
-    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+    # Espaces autour retirés : un copier-coller depuis un tableau de bord en
+    # ajoute souvent. Le reste est contrôlé par `verifier_stockage_limites`.
+    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://").strip()
     # Redis injoignable (panne d'Upstash, réseau) : les mêmes limites sont
     # comptées en mémoire, comme avec `memory://`, au lieu de répondre 500 à
     # chaque requête limitée. flask-limiter revient à Redis dès qu'il répond.
@@ -225,6 +227,70 @@ def options_stockage_limites(uri: str) -> dict:
     return dict(OPTIONS_REDIS_LIMITES) if uri.startswith(("redis://", "rediss://")) else {}
 
 
+SCHEMAS_STOCKAGE_LIMITES = ("memory://", "redis://", "rediss://")
+# Seuls caractères admis dans une URI Redis : ceux d'une URL Upstash
+# (`rediss://default:<jeton>@<nom>.upstash.io:6379`), plus `%` pour un mot de
+# passe encodé. Tout le reste (guillemets, espaces, sauts de ligne, `#`, `?`,
+# crochets, caractères non ASCII) vient d'un copier-coller raté, et ferait
+# citer la valeur par l'analyse d'URL ou par redis-py.
+CARACTERES_URI_REDIS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~%:@/"
+)
+
+
+def _cause_stockage_illisible(uri: str):
+    """Ce qui cloche dans `uri`, ou None si flask-limiter saura la lire.
+    Ne renvoie jamais un fragment de la valeur."""
+    if not uri.startswith(SCHEMAS_STOCKAGE_LIMITES):
+        if "redis://" in uri or "rediss://" in uri:
+            return ("elle contient une adresse Redis, mais pas au début : retirez "
+                    "ce qui l'entoure (préfixe REDIS_URL=, guillemets, espaces)")
+        return "elle ne commence ni par memory://, ni par redis://, ni par rediss://"
+    if uri.startswith("memory://"):
+        return None if uri == "memory://" else "memory:// ne prend rien après le schéma"
+    if not set(uri) <= CARACTERES_URI_REDIS:
+        return ("elle contient un caractère qu'une URL Upstash n'a pas (guillemet, "
+                "espace, saut de ligne, « # », « ? », crochet, accent…) : collez "
+                "l'URL seule, sans rien autour")
+    lisible = True
+    try:
+        # Toutes ces lectures peuvent lever ValueError avec la valeur dans le
+        # message : on ne garde que l'échec, et on lève hors de ce bloc pour
+        # ne chaîner aucune exception.
+        morceaux = urlsplit(uri)
+        hote = morceaux.hostname
+        port = morceaux.port
+    except ValueError:
+        lisible = False
+    if not lisible or not hote or port == 0:
+        return "l'hôte ou le port est illisible (URL tronquée ou mal copiée ?)"
+    if hote not in HOTES_LOCAUX and "@" not in morceaux.netloc:
+        return "il manque « utilisateur:mot de passe@ » devant l'hôte (URL tronquée ?)"
+    if morceaux.path not in ("", "/") and not morceaux.path[1:].isdigit():
+        return "la partie après l'hôte n'est pas un numéro de base (URL mal copiée ?)"
+    return None
+
+
+def verifier_stockage_limites(uri: str) -> None:
+    """Refuse une RATELIMIT_STORAGE_URI que flask-limiter ne saurait pas lire.
+
+    Sans ce contrôle, flask-limiter échoue au démarrage avec
+    `unknown storage scheme : <valeur>` ou `Port could not be cast…`, et
+    recopie ainsi tout ou partie de la valeur, mot de passe Redis compris,
+    dans les journaux (incident du 30/12/2026 : `REDIS_URL="rediss://…"`
+    collé depuis l'onglet .env d'Upstash).
+
+    Le message ne cite aucun caractère de la valeur, pas même son début : il
+    dit seulement ce qui cloche."""
+    cause = _cause_stockage_illisible(uri)
+    if cause is None:
+        return
+    raise RuntimeError(
+        f"RATELIMIT_STORAGE_URI est illisible : {cause}. Collez l'URL seule, "
+        "telle que l'onglet URL d'Upstash la donne (RUNBOOK §14)."
+    )
+
+
 def _secret_valide(valeur: str) -> bool:
     return len(valeur) >= LONGUEUR_MIN_SECRET and valeur not in SECRETS_CONNUS
 
@@ -335,6 +401,7 @@ class ProductionConfig(Config):
         # Limites de débit (lot A) : `memory://` reste accepté (dépannage
         # documenté, RUNBOOK §14), mais la production doit compter dans Redis.
         uri = self.RATELIMIT_STORAGE_URI
+        verifier_stockage_limites(uri)
         journal = logging.getLogger("tcheyna.config")
         if not uri.startswith(("redis://", "rediss://")):
             journal.warning(

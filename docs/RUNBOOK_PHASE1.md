@@ -702,8 +702,9 @@ redémarrage.
    - Plan : **Free** ;
    - **TLS activé** (par défaut) ; **Eviction** désactivée : un compteur
      évincé laisserait passer des essais.
-2. Page de la base → **Connect** → onglet **redis-cli** ou **URL** : copier
-   l'URL qui commence par `rediss://default:` (deux « s » : TLS).
+2. Page de la base → **Connect** → onglet **URL** : copier l'URL qui
+   commence par `rediss://default:` (deux « s » : TLS). **Pas l'onglet
+   `.env`** : il ajoute `REDIS_URL="…"` autour de l'URL, que l'API refuse.
    Elle contient le mot de passe : ne la colle nulle part ailleurs que dans
    Render.
 
@@ -731,6 +732,15 @@ redémarrage.
 
 En `memory://` (dépannage), le diagnostic donne `limites_joignable: true`
 et une `limites_consequence` qui rappelle que les compteurs sont par worker.
+
+En cas de valeur illisible (préfixe, guillemets, espace, saut de ligne, URL
+tronquée, schéma inconnu), l'API refuse de démarrer avec `RuntimeError:
+RATELIMIT_STORAGE_URI est illisible : …`. Le message dit ce qui cloche sans
+citer la valeur. Avant ce contrôle (incident du 30/12/2026), flask-limiter
+recopiait tout ou partie de la valeur dans les journaux : si une ligne
+`unknown storage scheme` ou `Port could not be cast` y figure, **changer le
+mot de passe** (Upstash → base → Reset Password), puis remettre la nouvelle
+URL dans Render.
 
 ### d) Budget et vie privée
 

@@ -18,7 +18,7 @@ from app.journaux import configurer_journaux, regler_journal_flask
 from app.origine import OrigineCloudflare, lire_jetons
 from app.services.turnstile import EN_TETE_JETON as EN_TETE_JETON_TURNSTILE
 from app.services.turnstile import MODES as MODES_TURNSTILE
-from config import Config, options_stockage_limites
+from config import Config, options_stockage_limites, verifier_stockage_limites
 
 db = SQLAlchemy()
 jwt = JWTManager()
@@ -125,6 +125,10 @@ def create_app(config_class=Config):
     db.init_app(app)
     jwt.init_app(app)
     migrate.init_app(app, db)
+    # Une URI illisible est refusée ici, avec un message qui ne la cite pas :
+    # flask-limiter la recopierait entière (mot de passe compris) dans son
+    # erreur.
+    verifier_stockage_limites(app.config["RATELIMIT_STORAGE_URI"])
     # Délais courts pour un stockage Redis (lot A), rien pour `memory://`.
     app.config.setdefault(
         "RATELIMIT_STORAGE_OPTIONS",
