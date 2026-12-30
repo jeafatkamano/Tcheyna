@@ -89,7 +89,9 @@ export function BarrePC({ messagesNonLus = 0, notifsNonLues = 0, ancres = [] }: 
                   style={{ fontSize: 14, boxShadow: "none" }}
                 >
                   <Plus size={17} strokeWidth={2.6} aria-hidden="true" />
-                  Publier<span className="max-xl:sr-only">une annonce</span>
+                  <span>
+                    Publier<span className="max-xl:sr-only"> une annonce</span>
+                  </span>
                 </Link>
               )}
               {user.role === "tenant" && (
