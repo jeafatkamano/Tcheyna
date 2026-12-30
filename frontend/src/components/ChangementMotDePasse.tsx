@@ -1,15 +1,15 @@
 /**
  * ChangementMotDePasse.tsx — Formulaire de changement de mot de passe.
  *
- * Partagé par les espaces locataire, propriétaire et administrateur : le
- * backend expose une seule route, quel que soit le rôle.
+ * Affiché par Paramètres > Mot de passe, pour tous les rôles : le backend
+ * expose une seule route.
  *
  * Le changement ferme les sessions des autres appareils ; les nouveaux jetons
  * de celui-ci sont enregistrés par `authAPI.changerMotDePasse`. Un ancien mot
  * de passe faux revient en 422 (message affiché), plus en 401 : il ne
  * déconnecte donc plus l'utilisateur.
  */
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 
 import { authAPI } from "../api";
@@ -21,9 +21,7 @@ const LONGUEUR_MIN = 8;
 const CHAMP = "w-full px-4 py-3 rounded-xl outline-none";
 const STYLE_CHAMP = { background: "white", border: "1.5px solid #E2E8F0", fontSize: "15px" };
 
-/** `enPage` : formulaire toujours ouvert, sans « Annuler » (page Mot de passe). */
-export function ChangementMotDePasse({ enPage = false }: { enPage?: boolean }) {
-  const [ouvert, setOuvert] = useState(enPage);
+export function ChangementMotDePasse() {
   const [afficher, setAfficher] = useState(false);
   const [succes, setSucces] = useState<string | null>(null);
   const [erreurLocale, setErreurLocale] = useState<string | null>(null);
@@ -57,40 +55,14 @@ export function ChangementMotDePasse({ enPage = false }: { enPage?: boolean }) {
     const ok = await changement.executer(form.ancien, form.nouveau);
     if (ok) {
       reinitialiser();
-      setOuvert(enPage);
       setSucces("Mot de passe modifié.");
       setTimeout(() => setSucces(null), 4000);
     }
   }
 
-  if (!ouvert) {
-    return (
-      <div className="space-y-3">
-        <MessageSucces message={succes} />
-        <button
-          onClick={() => setOuvert(true)}
-          className="w-full py-3 rounded-2xl font-semibold flex items-center justify-center gap-2"
-          style={{ background: "#F0F4FA", color: "#1E3A5F" }}
-        >
-          <KeyRound size={17} />
-          Changer mon mot de passe
-        </button>
-      </div>
-    );
-  }
-
   return (
     <form onSubmit={soumettre} className="space-y-3">
-      {enPage ? (
-        <MessageSucces message={succes} />
-      ) : (
-        <div className="flex items-center gap-2 mb-1">
-          <KeyRound size={17} style={{ color: "#1E3A5F" }} />
-          <h4 className="font-bold text-sm" style={{ color: "#1E293B" }}>
-            Changer mon mot de passe
-          </h4>
-        </div>
-      )}
+      <MessageSucces message={succes} />
 
       <div>
         <label htmlFor="mdp-ancien" className="block text-sm font-semibold mb-1.5" style={{ color: "#334155" }}>
@@ -155,29 +127,13 @@ export function ChangementMotDePasse({ enPage = false }: { enPage?: boolean }) {
 
       <MessageErreur message={erreurLocale ?? changement.erreur} />
 
-      <div className="flex gap-2 pt-1">
-        {!enPage && (
-          <button
-            type="button"
-            onClick={() => {
-              setOuvert(false);
-              reinitialiser();
-            }}
-            className="flex-1 py-3 rounded-2xl font-semibold"
-            style={{ background: "#F1F5F9", color: "#64748B" }}
-          >
-            Annuler
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={changement.enCours}
-          className="flex-[2] py-3 rounded-2xl font-semibold text-white disabled:opacity-60"
-          style={{ background: "#1E3A5F" }}
-        >
-          {changement.enCours ? "Modification…" : "Modifier"}
-        </button>
-      </div>
+      <button
+        type="submit"
+        disabled={changement.enCours}
+        className="bouton-action appui w-full h-[54px] mt-1 rounded-2xl font-bold text-white disabled:opacity-60"
+      >
+        {changement.enCours ? "Modification…" : "Modifier"}
+      </button>
     </form>
   );
 }

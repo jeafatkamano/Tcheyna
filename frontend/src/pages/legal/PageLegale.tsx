@@ -6,8 +6,9 @@
  */
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link } from "react-router";
 
+import { useRetour } from "../../hooks/useRetour";
 import { champsACompleter, EDITEUR, renseigne, type ChampEditeur } from "../../lib/editeur";
 
 export const DERNIERE_MAJ = "15 septembre 2026";
@@ -21,8 +22,7 @@ export function PageLegale({
   sousTitre: string;
   children: ReactNode;
 }) {
-  const navigate = useNavigate();
-  const premiere = useLocation().key === "default";
+  const retour = useRetour("/");
   return (
     <div className="min-h-screen" style={{ background: "#F0F4FA" }}>
       <div
@@ -33,7 +33,7 @@ export function PageLegale({
         {/* Page précédente (Paramètres, inscription) ; accueil si ouverte directement. */}
         <button
           type="button"
-          onClick={() => (premiere ? navigate("/") : navigate(-1))}
+          onClick={retour}
           className="min-h-11 inline-flex items-center gap-2 text-white/80 text-sm mb-2"
         >
           <ArrowLeft size={17} aria-hidden="true" />

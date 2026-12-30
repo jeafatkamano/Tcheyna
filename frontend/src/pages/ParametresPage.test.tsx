@@ -88,8 +88,8 @@ describe("ParametresPage", () => {
     expect(conteneur.textContent).toContain("+224600000000 · vérifié");
   });
 
-  it("propriétaire : son profil, pas de favoris", () => {
-    session.user = { ...LOCATAIRE, role: "landlord" } as User;
+  it.each(["landlord", "agency"] as const)("%s : son profil, pas de favoris", (role) => {
+    session.user = { ...LOCATAIRE, role } as User;
     ouvrir(["/parametres"]);
     expect(liens()).toContain("/owner/profile");
     expect(liens()).toContain("/paiements");
@@ -121,7 +121,6 @@ describe("ParametresPage", () => {
   it("mot de passe : formulaire ouvert, retour vers Paramètres même si la page est la première", async () => {
     const router = ouvrir(["/parametres/mot-de-passe"]);
     expect(conteneur.querySelector("#mdp-ancien")).not.toBeNull();
-    expect(bouton("Annuler")).toBeUndefined();
     await act(async () => conteneur.querySelector<HTMLButtonElement>('button[aria-label="Retour"]')!.click());
     expect(router.state.location.pathname).toBe("/parametres");
   });

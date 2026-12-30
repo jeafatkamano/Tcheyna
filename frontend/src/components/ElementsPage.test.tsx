@@ -247,21 +247,21 @@ describe("ListingCard", () => {
 });
 
 describe("Layout", () => {
-  async function ouvrirLayout(enTetePropre: boolean) {
+  async function ouvrirLayout(enTetePropre: boolean, chemin = "/tenant/dashboard") {
     const router = createMemoryRouter(
       [
         {
           element: <Layout />,
           children: [
             {
-              path: "/tenant/dashboard",
+              path: chemin,
               handle: enTetePropre ? { enTetePropre: true } : undefined,
               element: <Outlet />,
             },
           ],
         },
       ],
-      { initialEntries: ["/tenant/dashboard"] },
+      { initialEntries: [chemin] },
     );
     conteneur = document.createElement("div");
     document.body.appendChild(conteneur);
@@ -295,6 +295,15 @@ describe("Layout", () => {
     expect(central.style.outlineStyle).toBe("none");
     expect(central.parentElement?.querySelector("[data-point-actif]")?.getAttribute("data-point-actif")).toBe("non");
   });
+
+  it.each(["/parametres", "/parametres/mot-de-passe", "/tenant/profile", "/tenant/favoris", "/paiements"])(
+    "%s : l'onglet Profil reste l'onglet actif",
+    async (chemin) => {
+      await ouvrirLayout(true, chemin);
+      const actifs = conteneur.querySelectorAll('nav[aria-label="Navigation principale"] a[aria-current="page"]');
+      expect([...actifs].map((a) => a.getAttribute("href"))).toEqual(["/parametres"]);
+    },
+  );
 
   it("barre haute affichée par défaut, masquée quand la page a son propre en-tête", async () => {
     await ouvrirLayout(false);

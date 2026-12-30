@@ -8,8 +8,9 @@
  */
 import { ArrowLeft, Bell } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link } from "react-router";
 
+import { useRetour } from "../hooks/useRetour";
 import { transitionPage } from "../lib/transitions";
 import { Avatar } from "./Avatar";
 import { useCoque } from "./coque";
@@ -100,17 +101,13 @@ export function BoutonCompte({ nom, url, taille = 44 }: { nom?: string | null; u
   );
 }
 
-/**
- * Flèche retour des pages secondaires : page précédente, ou `repli` quand la
- * page est la première ouverte (lien d'une notification, retour de CinetPay).
- */
+/** Flèche retour des pages secondaires (voir `useRetour` pour `repli`). */
 export function BoutonRetour({ repli }: { repli: string }) {
-  const navigate = useNavigate();
-  const premiere = useLocation().key === "default";
+  const retour = useRetour(repli);
   return (
     <button
       type="button"
-      onClick={() => (premiere ? navigate(repli, { replace: true }) : navigate(-1))}
+      onClick={retour}
       aria-label="Retour"
       className="appui w-11 h-11 -ml-2 shrink-0 rounded-full flex items-center justify-center text-white"
     >

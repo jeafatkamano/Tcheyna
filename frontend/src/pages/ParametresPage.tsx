@@ -240,9 +240,11 @@ export function ParametresPage() {
             </div>
           }
         >
-          {/* La déconnexion révoque toutes les sessions du compte (AuthContext). */}
+          {/* Révocation de toutes les sessions côté serveur ; hors ligne, seul cet
+              appareil est déconnecté (AuthContext). */}
           <p className="m-0" style={{ fontSize: 14, lineHeight: 1.55, color: "#475569" }}>
-            Vous serez déconnecté de tous vos appareils. Votre compte et vos échanges sont conservés.
+            Avec une connexion internet, vos autres appareils seront aussi déconnectés. Votre compte et vos
+            échanges sont conservés.
           </p>
         </FeuilleBas>
       )}
@@ -257,7 +259,7 @@ export function MotDePassePage() {
       <EnTetePage arrondi gauche={<BoutonRetour repli="/parametres" />} titre="Mot de passe" />
       <div className="px-5 pt-5">
         <div className="bg-white" style={{ borderRadius: 20, padding: 18, boxShadow: "var(--ombre-douce)" }}>
-          <ChangementMotDePasse enPage />
+          <ChangementMotDePasse />
         </div>
       </div>
     </div>

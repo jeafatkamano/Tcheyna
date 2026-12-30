@@ -18,6 +18,7 @@ import { useNavigate } from "react-router";
 import { notificationsAPI, type Notification } from "../api";
 import { BoutonRetour, EnTetePage } from "../components/EnTetePage";
 import { Erreur, ListeVide, SqueletteCartes } from "../components/Etats";
+import { useAuth } from "../context/AuthContext";
 import { useAction, useApi } from "../hooks/useApi";
 import { formatRelatif } from "../lib/format";
 
@@ -43,6 +44,7 @@ const PAR_DEFAUT = { icone: Bell, couleur: "#64748B", fond: "#F1F5F9" };
 
 export function NotificationsPage() {
   const navigate = useNavigate();
+  const { accueilDuRole } = useAuth();
   const notifications = useApi(() => notificationsAPI.liste(), []);
   const suppression = useAction(notificationsAPI.supprimer);
   const toutLire = useAction(notificationsAPI.toutMarquerLu);
@@ -73,7 +75,7 @@ export function NotificationsPage() {
 
   return (
     <div className="pb-8">
-      <EnTetePage arrondi gauche={<BoutonRetour repli="/" />} titre="Notifications">
+      <EnTetePage arrondi gauche={<BoutonRetour repli={accueilDuRole()} />} titre="Notifications">
         <div className="min-h-9 flex items-center justify-between gap-3">
           <p className="m-0" style={{ fontSize: 14, color: "rgba(255,255,255,0.8)" }}>
             {nonLues ? `${nonLues} non lue${nonLues > 1 ? "s" : ""}` : "Tout est à jour"}

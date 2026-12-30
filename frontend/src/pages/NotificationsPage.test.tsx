@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const liste = vi.fn();
 const marquerLue = vi.fn();
 
+vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ accueilDuRole: () => "/tenant/dashboard" }) }));
 vi.mock("../api", async (original) => {
   const reel = await original<typeof import("../api")>();
   return { ...reel, notificationsAPI: { ...reel.notificationsAPI, liste, marquerLue } };
