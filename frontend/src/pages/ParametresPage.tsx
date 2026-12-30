@@ -136,11 +136,12 @@ export function ParametresPage() {
     <>
       <Avatar nom={user.full_name} url={user.avatar_url} taille={56} forme="rond" fond="#F97316" />
       <span className="grow min-w-0">
-        <span className="block font-extrabold truncate" style={{ fontSize: 17, color: "#1E293B" }}>
+        <span className="block font-extrabold line-clamp-2 leading-snug" style={{ fontSize: 17, color: "#1E293B" }}>
           {user.full_name}
         </span>
         <span className="block" style={{ fontSize: 13, color: "#475569" }}>
           {LIBELLES_ROLE[user.role]}
+          {!estAdmin && (estLocataire ? " · Voir mon dossier" : " · Modifier mon profil")}
         </span>
         {!estAdmin && (
           <span className="block mt-1.5">
@@ -170,10 +171,7 @@ export function ParametresPage() {
             style={styleCarte}
           >
             {identite}
-            <span className="shrink-0 flex items-center font-bold" style={{ fontSize: 13, color: "#C2410C" }}>
-              {estLocataire ? "Mon dossier" : "Modifier"}
-              <ChevronRight size={16} aria-hidden="true" />
-            </span>
+            <ChevronRight size={20} color="#94A3B8" className="shrink-0" aria-hidden="true" />
           </Link>
         )}
 

@@ -80,7 +80,7 @@ export function TenantProfile() {
   return (
     <div className="pb-8">
       <EnTeteProfil
-        titre="Mon Passeport Locataire"
+        titre="Mon Passeport"
         nom={user?.full_name}
         detail={
           p.situation_pro

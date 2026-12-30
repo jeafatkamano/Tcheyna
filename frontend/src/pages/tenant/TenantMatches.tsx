@@ -70,34 +70,38 @@ export function TenantMatches() {
             ].map((s) => (
               <div
                 key={s.label}
-                className="rounded-xl p-3 text-center"
+                className="rounded-xl px-1 py-3 text-center"
                 style={{ background: "rgba(255,255,255,0.08)" }}
               >
-                <span className="text-white font-bold text-xl block">{s.valeur}</span>
-                <span className="text-white/80 text-xs leading-tight">{s.label}</span>
+                <span className="font-bold text-xl block">{s.valeur}</span>
+                <span className="block text-white/80 leading-tight" style={{ fontSize: 11 }}>{s.label}</span>
               </div>
             ))}
           </div>
         )}
       </EnTetePage>
 
-      <div
-        className="flex gap-2 px-4 py-3 overflow-x-auto"
-        style={{ background: "#1E3A5F", borderBottom: "1px solid rgba(255,255,255,0.1)" }}
-      >
-        {FILTRES.map((f) => (
-          <button
-            key={f.label}
-            onClick={() => setFiltre(f.valeur)}
-            className="px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all"
-            style={{
-              background: filtre === f.valeur ? "#F97316" : "rgba(255,255,255,0.12)",
-              color: filtre === f.valeur ? "white" : "rgba(255,255,255,0.6)",
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div role="group" aria-label="Filtrer les candidatures" className="flex gap-2 px-4 pt-4 pb-3 overflow-x-auto">
+        {FILTRES.map((f) => {
+          const actif = filtre === f.valeur;
+          return (
+            <button
+              key={f.label}
+              type="button"
+              onClick={() => setFiltre(f.valeur)}
+              aria-pressed={actif}
+              className="appui min-h-11 px-4 rounded-full font-semibold whitespace-nowrap shrink-0"
+              style={{
+                fontSize: 13,
+                background: actif ? "#0F2040" : "white",
+                color: actif ? "white" : "#475569",
+                boxShadow: actif ? "none" : "var(--ombre-douce)",
+              }}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Avis en attente : rappel discret mais visible */}
