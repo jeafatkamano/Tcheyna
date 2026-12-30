@@ -55,7 +55,7 @@ interface ErreurProps {
 
 export function Erreur({ message, onReessayer }: ErreurProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-14 px-6 text-center gap-3">
+    <div className="pc-plein flex flex-col items-center justify-center py-14 px-6 text-center gap-3">
       <div
         className="w-12 h-12 rounded-2xl flex items-center justify-center"
         style={{ background: "#FEE2E2" }}
@@ -105,7 +105,7 @@ interface VideProps {
 
 export function ListeVide({ titre, description, icone, action }: VideProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-14 px-6 text-center gap-3">
+    <div className="pc-plein flex flex-col items-center justify-center py-14 px-6 text-center gap-3">
       <div
         className="w-14 h-14 rounded-2xl flex items-center justify-center"
         style={{ background: "#F0F4FA" }}

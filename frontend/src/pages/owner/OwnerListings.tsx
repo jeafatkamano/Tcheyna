@@ -42,7 +42,7 @@ export function OwnerListings() {
           <div className="flex items-center gap-2">
             <Link
               to="/owner/listings/nouveau"
-              className="h-11 flex items-center gap-1.5 px-4 rounded-[14px] text-sm font-bold text-white"
+              className="h-11 flex items-center gap-1.5 px-4 rounded-[14px] text-sm font-bold text-white lg:hidden"
               style={{ background: "#F97316" }}
             >
               <Plus size={16} aria-hidden="true" />
@@ -74,7 +74,7 @@ export function OwnerListings() {
         )}
       </EnTetePage>
 
-      <div className="px-5 pt-5 space-y-4">
+      <div className="pc-page pc-duo px-5 pt-5 lg:pt-8 space-y-4">
         <MessageSucces message={succes} />
 
         {annonces.chargement ? (

@@ -30,8 +30,7 @@ import { transitionPage } from "../lib/transitions";
 import { useTurnstile } from "../securite/useTurnstile";
 
 /** Retour de la page « Mot de passe oublié » après une réinitialisation réussie. */
-const MESSAGE_REINITIALISATION =
-  "Mot de passe modifié. Vous avez été déconnecté de tous vos appareils.";
+const MESSAGE_REINITIALISATION = "Mot de passe modifié. Vous avez été déconnecté de tous vos appareils.";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -59,9 +58,7 @@ export function LoginPage() {
 
   // Mot de passe réinitialisé : message de succès, qui reçoit le focus.
   const [succes, setSucces] = useState(() =>
-    (location.state as { reinitialise?: boolean } | null)?.reinitialise
-      ? MESSAGE_REINITIALISATION
-      : null,
+    (location.state as { reinitialise?: boolean } | null)?.reinitialise ? MESSAGE_REINITIALISATION : null,
   );
   const succesRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -73,11 +70,7 @@ export function LoginPage() {
   // Retour : page précédente s'il y en a une. Sinon, l'accueil du site ;
   // dans l'application, la connexion est le premier écran : pas de retour.
   const avecHistorique = location.key !== "default";
-  const retour = avecHistorique
-    ? () => navigate(-1)
-    : Capacitor.isNativePlatform()
-      ? null
-      : () => navigate("/");
+  const retour = avecHistorique ? () => navigate(-1) : Capacitor.isNativePlatform() ? null : () => navigate("/");
 
   async function soumettre(e: React.FormEvent) {
     e.preventDefault();
@@ -95,7 +88,10 @@ export function LoginPage() {
       <form onSubmit={soumettre} className="flex-1 flex flex-col">
         <div className="h-11 flex items-center justify-between">
           {retour ? <BoutonRetour onClick={retour} /> : <span className="w-11" />}
-          <Monogramme taille={26} />
+          {/* Ordinateur : la marque est déjà sur la photo. */}
+          <span className="flex lg:invisible">
+            <Monogramme taille={26} />
+          </span>
           <span className="w-11" />
         </div>
 
@@ -168,8 +164,7 @@ export function LoginPage() {
             </Link>
           </LigneLien>
           <p className="m-0 text-center" style={{ fontSize: 12, lineHeight: 1.5, color: TEXTE_SECONDAIRE }}>
-            Votre compte reste actif après déconnexion : vos annonces, vos candidatures et vos échanges
-            vous attendent.
+            Votre compte reste actif après déconnexion : vos annonces, vos candidatures et vos échanges vous attendent.
           </p>
           <div className="pt-3 border-t border-white/10">
             <p className="m-0 mb-3 text-center" style={{ fontSize: 12, color: TEXTE_SECONDAIRE }}>

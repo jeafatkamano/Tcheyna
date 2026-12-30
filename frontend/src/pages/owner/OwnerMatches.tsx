@@ -159,8 +159,8 @@ export function OwnerMatches() {
       </EnTetePage>
 
       {/* Onglets : segment partagé (lot 3.15a) */}
-      <div className="px-5 -mt-3 relative z-10">
-        <div className="rounded-2xl" style={{ boxShadow: "0 2px 12px rgba(30,58,95,0.1)" }}>
+      <div className="pc-page px-5 -mt-3 relative z-10">
+        <div className="rounded-2xl lg:max-w-lg" style={{ boxShadow: "0 2px 12px rgba(30,58,95,0.1)" }}>
           <Segment
             libelle="Affichage"
             options={[
@@ -178,7 +178,7 @@ export function OwnerMatches() {
       ) : (
         <>
           <div
-            className="flex gap-2 px-5 py-4 overflow-x-auto [&::-webkit-scrollbar]:hidden"
+            className="pc-page flex gap-2 px-5 py-4 lg:py-6 overflow-x-auto [&::-webkit-scrollbar]:hidden"
             style={{ scrollbarWidth: "none" }}
             role="group"
             aria-label="Filtrer par statut"
@@ -190,7 +190,7 @@ export function OwnerMatches() {
             ))}
           </div>
 
-          <div className="px-4 space-y-4">
+          <div className="pc-page pc-duo px-4 space-y-4">
             <MessageErreur message={reponse.erreur ?? verification.erreur} />
 
             {demandes.chargement ? (
@@ -520,7 +520,7 @@ function OngletSuggestions() {
   }
 
   return (
-    <div className="px-4 pt-5 space-y-4">
+    <div className="pc-page pc-duo px-4 pt-5 lg:pt-8 space-y-4">
       <div className="rounded-2xl p-4" style={{ background: "#EFF6FF", border: "1.5px solid #BFDBFE" }}>
         <div className="flex items-center gap-2 mb-1">
           <Sparkles size={16} style={{ color: "#1D4ED8" }} />
@@ -677,10 +677,10 @@ export function ModaleVisite({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
+    <div className="fixed inset-0 z-50 flex items-end lg:items-center lg:justify-center">
       <div className="absolute inset-0 bg-black/50" onClick={onFerme} />
       <div
-        className="relative w-full rounded-t-3xl p-6 space-y-5"
+        className="relative w-full rounded-t-3xl p-6 space-y-5 lg:max-w-lg lg:rounded-3xl"
         style={{ background: "white", paddingBottom: "calc(1.5rem + var(--inset-bas))" }}
       >
         <div className="flex items-center justify-between">

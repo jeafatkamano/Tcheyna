@@ -41,7 +41,7 @@ export function PaiementsPage() {
           Historique et reçus numériques
         </p>
         {paiements.data && paiements.data.total > 0 && (
-          <div className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.08)" }}>
+          <div className="rounded-2xl p-4 lg:max-w-sm" style={{ background: "rgba(255,255,255,0.08)" }}>
             <div className="flex items-center gap-3">
               <div
                 className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -60,89 +60,91 @@ export function PaiementsPage() {
         )}
       </EnTetePage>
 
-      <div className="px-4 pt-5 space-y-5">
-        {/* Retour d'opérateur : le paiement existe mais n'est pas encore confirmé.
+      <div className="pc-page px-4 pt-5 lg:pt-8 space-y-5 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:items-start">
+        <div className="space-y-5">
+          {/* Retour d'opérateur : le paiement existe mais n'est pas encore confirmé.
             C'est sur cette page que CinetPay renvoie l'utilisateur. */}
-        {enAttente && (
-          <Link
-            to={`/paiements/${enAttente.id}`}
-            className="flex items-center gap-3 p-4 rounded-2xl"
-            style={{ background: "#FEF3C7", border: "1.5px solid #FDE68A" }}
-          >
-            <Clock size={20} style={{ color: "#B45309", flexShrink: 0 }} />
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm" style={{ color: "#92400E" }}>
-                Un paiement attend confirmation
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: "#B45309" }}>
-                {enAttente.type_label} · {formatMontant(enAttente.montant, enAttente.devise)} —
-                ouvrez le reçu pour vérifier son statut.
-              </p>
-            </div>
-            <ChevronRight size={18} style={{ color: "#B45309", flexShrink: 0 }} />
-          </Link>
-        )}
-
-        {/* Historique */}
-        <div>
-          <h2 className="font-bold mb-3" style={{ color: "#1E293B", fontSize: "17px" }}>
-            Historique
-          </h2>
-
-          {paiements.chargement ? (
-            <SqueletteCartes nombre={2} />
-          ) : paiements.erreur ? (
-            <Erreur message={paiements.erreur} onReessayer={paiements.recharger} />
-          ) : !paiements.data?.paiements.length ? (
-            <ListeVide
-              titre="Aucun paiement"
-              description="Vos services Tcheyna réglés par Mobile Money apparaîtront ici avec leur reçu. La caution et le loyer se règlent directement avec le propriétaire, hors plateforme."
-              icone={<Receipt size={26} style={{ color: "#94A3B8" }} />}
-            />
-          ) : (
-            <div className="space-y-3">
-              {paiements.data.paiements.map((paiement) => {
-                const statut = STATUTS[paiement.statut];
-                return (
-                  <Link
-                    key={paiement.id}
-                    to={`/paiements/${paiement.id}`}
-                    className="flex items-center gap-3 p-4 rounded-2xl transition-transform active:scale-[0.98]"
-                    style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
-                  >
-                    <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{ background: "#F0F4FA" }}
-                    >
-                      <Receipt size={19} style={{ color: "#1E3A5F" }} />
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className="font-bold text-sm truncate" style={{ color: "#1E293B" }}>
-                          {paiement.type_label}
-                        </span>
-                        <span
-                          className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
-                          style={{ background: statut.fond, color: statut.couleur }}
-                        >
-                          {statut.label}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-400 truncate">
-                        {paiement.reference} · {formatDate(paiement.created_at)}
-                      </p>
-                      <p className="font-bold text-sm mt-1" style={{ color: "#1E3A5F" }}>
-                        {formatMontant(paiement.montant, paiement.devise)}
-                      </p>
-                    </div>
-
-                    <ChevronRight size={18} style={{ color: "#CBD5E1", flexShrink: 0 }} />
-                  </Link>
-                );
-              })}
-            </div>
+          {enAttente && (
+            <Link
+              to={`/paiements/${enAttente.id}`}
+              className="flex items-center gap-3 p-4 rounded-2xl"
+              style={{ background: "#FEF3C7", border: "1.5px solid #FDE68A" }}
+            >
+              <Clock size={20} style={{ color: "#B45309", flexShrink: 0 }} />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm" style={{ color: "#92400E" }}>
+                  Un paiement attend confirmation
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: "#B45309" }}>
+                  {enAttente.type_label} · {formatMontant(enAttente.montant, enAttente.devise)} — ouvrez le
+                  reçu pour vérifier son statut.
+                </p>
+              </div>
+              <ChevronRight size={18} style={{ color: "#B45309", flexShrink: 0 }} />
+            </Link>
           )}
+
+          {/* Historique */}
+          <div>
+            <h2 className="font-bold mb-3" style={{ color: "#1E293B", fontSize: "17px" }}>
+              Historique
+            </h2>
+
+            {paiements.chargement ? (
+              <SqueletteCartes nombre={2} />
+            ) : paiements.erreur ? (
+              <Erreur message={paiements.erreur} onReessayer={paiements.recharger} />
+            ) : !paiements.data?.paiements.length ? (
+              <ListeVide
+                titre="Aucun paiement"
+                description="Vos services Tcheyna réglés par Mobile Money apparaîtront ici avec leur reçu. La caution et le loyer se règlent directement avec le propriétaire, hors plateforme."
+                icone={<Receipt size={26} style={{ color: "#94A3B8" }} />}
+              />
+            ) : (
+              <div className="space-y-3">
+                {paiements.data.paiements.map((paiement) => {
+                  const statut = STATUTS[paiement.statut];
+                  return (
+                    <Link
+                      key={paiement.id}
+                      to={`/paiements/${paiement.id}`}
+                      className="flex items-center gap-3 p-4 rounded-2xl transition-transform active:scale-[0.98]"
+                      style={{ background: "white", boxShadow: "0 2px 12px rgba(30,58,95,0.07)" }}
+                    >
+                      <div
+                        className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+                        style={{ background: "#F0F4FA" }}
+                      >
+                        <Receipt size={19} style={{ color: "#1E3A5F" }} />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <span className="font-bold text-sm truncate" style={{ color: "#1E293B" }}>
+                            {paiement.type_label}
+                          </span>
+                          <span
+                            className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
+                            style={{ background: statut.fond, color: statut.couleur }}
+                          >
+                            {statut.label}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-400 truncate">
+                          {paiement.reference} · {formatDate(paiement.created_at)}
+                        </p>
+                        <p className="font-bold text-sm mt-1" style={{ color: "#1E3A5F" }}>
+                          {formatMontant(paiement.montant, paiement.devise)}
+                        </p>
+                      </div>
+
+                      <ChevronRight size={18} style={{ color: "#CBD5E1", flexShrink: 0 }} />
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Grille tarifaire */}
@@ -155,8 +157,8 @@ export function PaiementsPage() {
               Services Tcheyna
             </h2>
             <p className="text-xs text-gray-500 mb-4">
-              Payables par Mobile Money — Orange Money, MTN MoMo. Les services liés à une
-              annonce ne sont proposés que pour les annonces en {tarifs.data?.devise ?? "GNF"}.
+              Payables par Mobile Money — Orange Money, MTN MoMo. Les services liés à une annonce ne sont
+              proposés que pour les annonces en {tarifs.data?.devise ?? "GNF"}.
             </p>
 
             <div className="space-y-3">

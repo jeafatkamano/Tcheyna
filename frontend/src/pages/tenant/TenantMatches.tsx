@@ -81,7 +81,7 @@ export function TenantMatches() {
         )}
       </EnTetePage>
 
-      <div role="group" aria-label="Filtrer les candidatures" className="flex gap-2 px-4 pt-4 pb-3 overflow-x-auto">
+      <div role="group" aria-label="Filtrer les candidatures" className="pc-page flex gap-2 px-4 pt-4 pb-3 lg:pt-6 overflow-x-auto">
         {FILTRES.map((f) => {
           const actif = filtre === f.valeur;
           return (
@@ -106,7 +106,7 @@ export function TenantMatches() {
 
       {/* Avis en attente : rappel discret mais visible */}
       {enAttenteDAvis.length > 0 && (
-        <div className="px-4 pt-4">
+        <div className="pc-page px-4 pt-4">
           <div className="rounded-2xl p-4" style={{ background: "#FFF7ED", border: "1.5px solid #FED7AA" }}>
             <div className="flex items-center gap-2 mb-2">
               <Star size={17} style={{ color: "#F97316" }} />
@@ -134,7 +134,7 @@ export function TenantMatches() {
         </div>
       )}
 
-      <div className="px-4 pt-4 space-y-4">
+      <div className="pc-page pc-duo px-4 pt-4 space-y-4">
         {candidatures.chargement ? (
           <SqueletteCartes nombre={2} />
         ) : candidatures.erreur ? (
@@ -352,10 +352,10 @@ export function ModaleAvis({ matchId, cible, onFerme, onPublie }: ModaleAvisProp
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
+    <div className="fixed inset-0 z-50 flex items-end lg:items-center lg:justify-center">
       <div className="absolute inset-0 bg-black/50" onClick={onFerme} />
       <div
-        className="relative w-full rounded-t-3xl p-6 space-y-5"
+        className="relative w-full rounded-t-3xl p-6 space-y-5 lg:max-w-lg lg:rounded-3xl"
         style={{ background: "white", paddingBottom: "calc(1.5rem + var(--inset-bas))" }}
       >
         <div className="flex items-center justify-between">

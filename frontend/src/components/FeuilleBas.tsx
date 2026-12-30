@@ -66,7 +66,7 @@ export function FeuilleBas({ titre, onFermer, children, pied }: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
+    <div className="fixed inset-0 z-50 flex items-end lg:items-center lg:justify-center">
       <div className="absolute inset-0 bg-black/50 motion-safe:animate-fondu" onClick={onFermer} aria-hidden="true" />
       <div
         ref={feuille}
@@ -74,10 +74,10 @@ export function FeuilleBas({ titre, onFermer, children, pied }: Props) {
         aria-modal="true"
         aria-labelledby={idTitre}
         tabIndex={-1}
-        className="relative w-full flex flex-col rounded-t-3xl bg-white outline-none motion-safe:animate-feuille"
+        className="relative w-full flex flex-col rounded-t-3xl bg-white outline-none motion-safe:animate-feuille lg:max-w-lg lg:rounded-3xl lg:motion-safe:animate-pop"
         style={{ maxHeight: "85dvh" }}
       >
-        <div className="flex justify-center pt-2.5" aria-hidden="true">
+        <div className="flex justify-center pt-2.5 lg:invisible" aria-hidden="true">
           <span className="w-10 h-1 rounded-full" style={{ background: "#CBD5E1" }} />
         </div>
         <div className="flex items-center justify-between px-6 pt-2 pb-3">

@@ -59,7 +59,8 @@ function motifDuRefus(err: ApiError): string {
   return typeof motif === "string" ? motif : "candidature_close";
 }
 
-export function ConversationPage() {
+/** `volet` : à droite de la liste sur ordinateur, au lieu du plein écran. */
+export function ConversationPage({ volet = false }: { volet?: boolean } = {}) {
   const { matchId } = useParams<{ matchId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -157,7 +158,7 @@ export function ConversationPage() {
 
   if (conversation.chargement) {
     return (
-      <div className="sous-barre-etat min-h-screen flex items-center justify-center" style={{ background: "#F0F4FA" }}>
+      <div className={`${volet ? "h-full" : "sous-barre-etat min-h-screen"} flex items-center justify-center`} style={{ background: "#F0F4FA" }}>
         <Chargement texte="Ouverture de la discussion…" />
       </div>
     );
@@ -165,7 +166,7 @@ export function ConversationPage() {
 
   if (conversation.erreur || !conversation.data) {
     return (
-      <div className="sous-barre-etat min-h-screen flex flex-col" style={{ background: "#F0F4FA" }}>
+      <div className={`${volet ? "h-full" : "sous-barre-etat min-h-screen"} flex flex-col`} style={{ background: "#F0F4FA" }}>
         <div className="px-4 pt-6">
           <button
             type="button"
@@ -190,21 +191,23 @@ export function ConversationPage() {
   const visite = match.data?.visite_date ? new Date(match.data.visite_date) : null;
 
   return (
-    <div className="flex flex-col h-dvh" style={{ background: "#F0F4FA" }}>
+    <div className={`flex flex-col ${volet ? "h-full" : "h-dvh"}`} style={{ background: "#F0F4FA" }}>
       {/* En-tête : retour, vignette de l'annonce, titre, rôle de l'interlocuteur */}
       <header
         className="flex items-center gap-2.5 shrink-0 text-white"
         // Fond sous la barre d'état (bord à bord, index.css), contenu en dessous.
-        style={{ background: "#1E3A5F", padding: "calc(12px + var(--inset-haut)) 12px 14px" }}
+        style={{ background: "#1E3A5F", padding: volet ? "14px 20px" : "calc(12px + var(--inset-haut)) 12px 14px" }}
       >
-        <button
-          type="button"
-          onClick={() => navigate("/messages")}
-          className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full"
-          aria-label="Retour aux messages"
-        >
-          <ArrowLeft size={22} aria-hidden="true" />
-        </button>
+        {!volet && (
+          <button
+            type="button"
+            onClick={() => navigate("/messages")}
+            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full"
+            aria-label="Retour aux messages"
+          >
+            <ArrowLeft size={22} aria-hidden="true" />
+          </button>
+        )}
 
         <span className="w-[42px] h-[42px] rounded-[14px] overflow-hidden shrink-0" style={{ background: "#E2E8F0" }}>
           <PhotoAnnonce
@@ -431,7 +434,7 @@ function Bulle({ message, estMien, precedent }: { message: Message; estMien: boo
         </p>
       )}
       <div
-        className={`max-w-[75%] ${estMien ? "self-end" : "self-start"}`}
+        className={`max-w-[75%] lg:max-w-[60%] ${estMien ? "self-end" : "self-start"}`}
         style={{
           padding: "11px 14px",
           borderRadius: estMien ? "18px 18px 6px 18px" : "18px 18px 18px 6px",

@@ -105,9 +105,22 @@ function ContenuLigne({
 
 const LIGNE = "w-full min-h-[60px] flex items-center gap-3 px-4 py-2.5 no-underline";
 
-function LigneLien({ to, ...contenu }: { to: string; icone: LucideIcon; label: string; valeur?: string; badge?: number }) {
+function LigneLien({
+  to,
+  ...contenu
+}: {
+  to: string;
+  icone: LucideIcon;
+  label: string;
+  valeur?: string;
+  badge?: number;
+}) {
   return (
-    <Link to={to} viewTransition={transitionPage()} className={`${LIGNE} active:bg-slate-50`}>
+    <Link
+      to={to}
+      viewTransition={transitionPage()}
+      className={`${LIGNE} transition-colors hover:bg-slate-50 active:bg-slate-50`}
+    >
       <ContenuLigne {...contenu} />
     </Link>
   );
@@ -157,7 +170,10 @@ export function ParametresPage() {
     <div className="pb-6">
       <EnTetePage arrondi chevauchement={48} titre="Paramètres" />
 
-      <div className="px-5 flex flex-col gap-5" style={{ marginTop: -48 }}>
+      <div
+        className="pc-page px-5 flex flex-col gap-5 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-6 lg:items-start"
+        style={{ marginTop: -48 }}
+      >
         {/* Identité : ouvre le profil à compléter ou à modifier */}
         {estAdmin ? (
           <div className="flex items-center gap-3.5 bg-white" style={styleCarte}>
@@ -175,31 +191,34 @@ export function ParametresPage() {
           </Link>
         )}
 
-        <Groupe titre="Activité" delai={60}>
-          {estLocataire && <LigneLien to="/tenant/favoris" icone={Heart} label="Mes favoris" />}
-          {!estAdmin && (
-            <LigneLien to="/paiements" icone={Receipt} label="Mes paiements" valeur="Historique et reçus" />
-          )}
-          <LigneLien to="/notifications" icone={Bell} label="Notifications" badge={notifsNonLues} />
-        </Groupe>
+        {/* Ordinateur : réglages à droite, identité et déconnexion à gauche */}
+        <div className="flex flex-col gap-5 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:pt-[76px]">
+          <Groupe titre="Activité" delai={60}>
+            {estLocataire && <LigneLien to="/tenant/favoris" icone={Heart} label="Mes favoris" />}
+            {!estAdmin && (
+              <LigneLien to="/paiements" icone={Receipt} label="Mes paiements" valeur="Historique et reçus" />
+            )}
+            <LigneLien to="/notifications" icone={Bell} label="Notifications" badge={notifsNonLues} />
+          </Groupe>
 
-        <Groupe titre="Compte et sécurité" delai={110}>
-          <LigneInfo icone={Mail} label="Adresse e-mail" valeur={user.email ?? "Non renseignée"} />
-          <LigneInfo
-            icone={Phone}
-            label="Téléphone"
-            valeur={
-              user.phone ? `${user.phone} · ${user.phone_verified ? "vérifié" : "non vérifié"}` : "Non renseigné"
-            }
-          />
-          <LigneLien to="/parametres/mot-de-passe" icone={KeyRound} label="Changer mon mot de passe" />
-        </Groupe>
+          <Groupe titre="Compte et sécurité" delai={110}>
+            <LigneInfo icone={Mail} label="Adresse e-mail" valeur={user.email ?? "Non renseignée"} />
+            <LigneInfo
+              icone={Phone}
+              label="Téléphone"
+              valeur={
+                user.phone ? `${user.phone} · ${user.phone_verified ? "vérifié" : "non vérifié"}` : "Non renseigné"
+              }
+            />
+            <LigneLien to="/parametres/mot-de-passe" icone={KeyRound} label="Changer mon mot de passe" />
+          </Groupe>
 
-        <Groupe titre="Informations légales" delai={160}>
-          <LigneLien to="/legal/cgu" icone={FileText} label="Conditions générales" />
-          <LigneLien to="/legal/confidentialite" icone={ShieldCheck} label="Confidentialité" />
-          <LigneLien to="/legal/mentions" icone={Scale} label="Mentions légales" />
-        </Groupe>
+          <Groupe titre="Informations légales" delai={160}>
+            <LigneLien to="/legal/cgu" icone={FileText} label="Conditions générales" />
+            <LigneLien to="/legal/confidentialite" icone={ShieldCheck} label="Confidentialité" />
+            <LigneLien to="/legal/mentions" icone={Scale} label="Mentions légales" />
+          </Groupe>
+        </div>
 
         <button
           type="button"
@@ -243,8 +262,8 @@ export function ParametresPage() {
           {/* Révocation de toutes les sessions côté serveur ; hors ligne, seul cet
               appareil est déconnecté (AuthContext). */}
           <p className="m-0" style={{ fontSize: 14, lineHeight: 1.55, color: "#475569" }}>
-            Avec une connexion internet, vos autres appareils seront aussi déconnectés. Votre compte et vos
-            échanges sont conservés.
+            Avec une connexion internet, vos autres appareils seront aussi déconnectés. Votre compte et vos échanges
+            sont conservés.
           </p>
         </FeuilleBas>
       )}
@@ -256,9 +275,12 @@ export function ParametresPage() {
 export function MotDePassePage() {
   return (
     <div className="pb-6">
-      <EnTetePage arrondi gauche={<BoutonRetour repli="/parametres" />} titre="Mot de passe" />
-      <div className="px-5 pt-5">
-        <div className="bg-white" style={{ borderRadius: 20, padding: 18, boxShadow: "var(--ombre-douce)" }}>
+      <EnTetePage arrondi etroit gauche={<BoutonRetour repli="/parametres" />} titre="Mot de passe" />
+      <div className="pc-etroit px-5 pt-5 lg:pt-8">
+        <div
+          className="bg-white lg:max-w-lg"
+          style={{ borderRadius: 20, padding: 18, boxShadow: "var(--ombre-douce)" }}
+        >
           <ChangementMotDePasse />
         </div>
       </div>

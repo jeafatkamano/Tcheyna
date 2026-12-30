@@ -332,7 +332,7 @@ function Formulaire({
 
   return (
     <div className="pb-8">
-      <div className="px-4 pt-6 pb-5" style={{ background: "#1E3A5F" }}>
+      <div className="pc-etroit px-4 pt-6 pb-5 lg:py-8" style={{ background: "var(--degrade-nuit)" }}>
         <div className="flex items-center gap-3">
           <Link to="/owner/listings" className="p-2 -ml-2 rounded-lg text-white/70 hover:text-white">
             <ArrowLeft size={20} />
@@ -349,11 +349,11 @@ function Formulaire({
         <ConfirmationActualite
           listing={existante}
           onPerimee={() => onSauvegarde(existante)}
-          className="px-4 pt-5"
+          className="pc-etroit px-4 pt-5"
         />
       )}
 
-      <div className="px-4 pt-5 space-y-5">
+      <div className="pc-etroit px-4 pt-5 lg:pt-8 space-y-5">
         {/* Annonce retirée : hors du <form>, la vérification du téléphone
             que la remise en ligne peut ouvrir ne doit pas le soumettre. */}
         {existante?.retiree && (

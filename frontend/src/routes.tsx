@@ -26,8 +26,7 @@ import { PaiementsPage } from "./pages/PaiementsPage";
 import { MotDePassePage, ParametresPage } from "./pages/ParametresPage";
 import { RecuPage } from "./pages/RecuPage";
 import { RegisterPage } from "./pages/RegisterPage";
-import { ConversationPage } from "./pages/shared/ConversationPage";
-import { MessagesList } from "./pages/shared/MessagesList";
+import { DiscussionPage, MessagesPage } from "./pages/shared/MessagesPage";
 import { TenantProfileView } from "./pages/shared/TenantProfileView";
 
 // Pages des espaces locataire, propriétaire, admin et légal : chargées à la
@@ -213,7 +212,7 @@ const ROUTES: RouteObject[] = [
   {
     element: <EspaceProtege />,
     children: [
-      { path: "/messages", Component: MessagesList, handle: EN_TETE_PROPRE },
+      { path: "/messages", Component: MessagesPage, handle: { ...EN_TETE_PROPRE, pleineHauteur: true } },
       { path: "/notifications", Component: NotificationsPage, handle: EN_TETE_PROPRE },
       { path: "/paiements", Component: PaiementsPage, handle: EN_TETE_PROPRE },
       { path: "/paiements/:id", Component: RecuPage, handle: EN_TETE_PROPRE },
@@ -228,7 +227,7 @@ const ROUTES: RouteObject[] = [
     path: "/messages/:matchId",
     element: (
       <RequireAuth>
-        <ConversationPage />
+        <DiscussionPage />
       </RequireAuth>
     ),
   },

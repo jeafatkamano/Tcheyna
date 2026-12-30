@@ -11,7 +11,9 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     // Page publique : une déconnexion simulée n'essaie pas de naviguer.
-    environmentOptions: { happyDOM: { url: "http://localhost/" } },
+    // Largeur d'un téléphone : à 1024 px (défaut de happy-dom), les pages
+    // prendraient leur mise en page d'ordinateur (voir EcranPC.test.tsx).
+    environmentOptions: { happyDOM: { url: "http://localhost/", width: 384, height: 800 } },
     include: ["src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
   },

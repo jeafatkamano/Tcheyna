@@ -96,9 +96,8 @@ export function ModalePaiement({
             Paiement enregistré
           </h3>
           <p className="text-sm text-gray-500 leading-relaxed">
-            Référence <strong>{enAttente}</strong>. Le règlement Mobile Money n'est
-            pas encore activé sur la plateforme : votre demande reste au statut
-            « en attente » et sera confirmée dès l'activation.
+            Référence <strong>{enAttente}</strong>. Le règlement Mobile Money n'est pas encore activé sur la plateforme
+            : votre demande reste au statut « en attente » et sera confirmée dès l'activation.
           </p>
           <button
             onClick={onFerme}
@@ -115,7 +114,10 @@ export function ModalePaiement({
   return (
     <Coquille onFerme={onFerme}>
       {/* Récapitulatif : ce que l'on paie, ce que ça débloque, le total */}
-      <div className="rounded-[22px] bg-white overflow-hidden mb-5" style={{ boxShadow: "var(--ombre-douce)", border: "1px solid #F1F5F9" }}>
+      <div
+        className="rounded-[22px] bg-white overflow-hidden mb-5"
+        style={{ boxShadow: "var(--ombre-douce)", border: "1px solid #F1F5F9" }}
+      >
         <div style={{ padding: "16px 16px 14px" }}>
           <h3 className="m-0 font-bold" style={{ fontSize: 17, color: "#1E293B" }}>
             {titre}
@@ -205,8 +207,8 @@ export function ModalePaiement({
       </button>
 
       <p className="text-xs text-center mt-3 leading-relaxed" style={{ color: "#64748B" }}>
-        Vous serez redirigé vers votre opérateur pour valider avec votre code secret. Un reçu numérique sera
-        disponible pour vous et pour l'autre partie.
+        Vous serez redirigé vers votre opérateur pour valider avec votre code secret. Un reçu numérique sera disponible
+        pour vous et pour l'autre partie.
       </p>
     </Coquille>
   );
@@ -215,13 +217,16 @@ export function ModalePaiement({
 /** Feuille qui monte du bas (courbe « tiroir » iOS), voile qui apparaît en fondu. */
 function Coquille({ children, onFerme }: { children: React.ReactNode; onFerme: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
-      <div className="absolute inset-0 motion-safe:animate-fondu" style={{ background: "rgba(15,32,64,0.5)" }} onClick={onFerme} />
+    <div className="fixed inset-0 z-50 flex items-end lg:items-center lg:justify-center">
       <div
-        className="relative w-full motion-safe:animate-feuille"
+        className="absolute inset-0 motion-safe:animate-fondu"
+        style={{ background: "rgba(15,32,64,0.5)" }}
+        onClick={onFerme}
+      />
+      <div
+        className="relative w-full rounded-t-[30px] motion-safe:animate-feuille lg:max-w-lg lg:rounded-[30px] lg:motion-safe:animate-pop"
         style={{
           background: "white",
-          borderRadius: "30px 30px 0 0",
           padding: "12px 22px 24px",
           maxHeight: "90vh",
           overflowY: "auto",
@@ -229,7 +234,11 @@ function Coquille({ children, onFerme }: { children: React.ReactNode; onFerme: (
           boxShadow: "0 -12px 40px rgba(15,32,64,0.2)",
         }}
       >
-        <div className="w-10 h-[5px] rounded-full mx-auto mb-5" style={{ background: "#E2E8F0" }} aria-hidden="true" />
+        <div
+          className="w-10 h-[5px] rounded-full mx-auto mb-5 lg:invisible"
+          style={{ background: "#E2E8F0" }}
+          aria-hidden="true"
+        />
         <button
           onClick={onFerme}
           className="appui absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-full"

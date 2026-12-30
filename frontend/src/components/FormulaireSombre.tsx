@@ -11,15 +11,12 @@
  * la page. Clavier ouvert, il reste atteignable en faisant défiler, au lieu
  * d'être caché derrière.
  */
-import { ArrowLeft, Eye, EyeOff, type LucideIcon } from "lucide-react";
-import {
-  forwardRef,
-  useState,
-  type ButtonHTMLAttributes,
-  type InputHTMLAttributes,
-  type ReactNode,
-} from "react";
+import { ArrowLeft, CheckCircle, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { Link } from "react-router";
 
+import immeuble from "../assets/bienvenue/immeuble-780.webp?no-inline";
+import { useGrandEcran } from "../hooks/useGrandEcran";
 import { decritPar } from "../lib/aria";
 import { DEGRADE_NUIT } from "./Marque";
 
@@ -29,6 +26,20 @@ const ROUGE_ERREUR = "#FCA5A5";
 
 /** Page plein écran : contenu en haut, `pied` (bouton principal) en bas. */
 export function EcranSombre({ children, pied }: { children: ReactNode; pied?: ReactNode }) {
+  const pc = useGrandEcran();
+  if (pc) {
+    return (
+      <div className="min-h-dvh grid grid-cols-2 text-white" style={{ background: DEGRADE_NUIT }}>
+        <VoletMarque />
+        <main className="flex flex-col items-center justify-center px-12 py-12">
+          <div className="w-full max-w-md flex flex-col">
+            {children}
+            {pied && <div className="mt-6">{pied}</div>}
+          </div>
+        </main>
+      </div>
+    );
+  }
   return (
     <div
       className="min-h-dvh flex flex-col px-6 text-white"
@@ -48,6 +59,60 @@ export function EcranSombre({ children, pied }: { children: ReactNode; pied?: Re
         )}
       </div>
     </div>
+  );
+}
+
+const PROMESSES = [
+  "Annonces certifiées sur pièces de propriété",
+  "Passeport Locataire vérifié à quatre niveaux",
+  "Services payables par Mobile Money, avec reçu",
+];
+
+/** Ordinateur : la marque et la promesse sur la photo, à gauche du formulaire. */
+function VoletMarque() {
+  return (
+    <aside className="sticky top-0 h-dvh overflow-hidden flex flex-col justify-between p-14">
+      <img
+        src={immeuble}
+        alt=""
+        width={780}
+        height={1688}
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover"
+        style={{ objectPosition: "50% 62%" }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(15,32,64,0.55) 0%, rgba(15,32,64,0.1) 30%, rgba(15,32,64,0.92) 78%)",
+        }}
+      />
+      <Link
+        to="/"
+        className="relative font-extrabold text-white no-underline self-start"
+        style={{ fontSize: 28, letterSpacing: "-0.6px" }}
+      >
+        tcheyna<span style={{ color: "#F97316" }}>.</span>
+      </Link>
+      <div className="relative">
+        <p
+          className="m-0 font-extrabold text-balance"
+          style={{ fontSize: 38, lineHeight: 1.12, letterSpacing: "-0.8px" }}
+        >
+          Votre prochain logement, en toute confiance
+        </p>
+        <ul className="m-0 mt-6 p-0 list-none flex flex-col gap-3">
+          {PROMESSES.map((p) => (
+            <li key={p} className="flex items-center gap-3" style={{ fontSize: 16, color: "rgba(255,255,255,0.9)" }}>
+              <CheckCircle size={19} color="#FDBA74" className="shrink-0" aria-hidden="true" />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
   );
 }
 
@@ -77,7 +142,11 @@ export function TitreEcran({
 }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <h1 tabIndex={-1} className="m-0 font-extrabold outline-none" style={{ fontSize: taille, lineHeight: 1.12, letterSpacing: -0.5 }}>
+      <h1
+        tabIndex={-1}
+        className="m-0 font-extrabold outline-none"
+        style={{ fontSize: taille, lineHeight: 1.12, letterSpacing: -0.5 }}
+      >
         {children}
       </h1>
       {sousTitre && (
@@ -104,7 +173,10 @@ export function IconeEcran({ icone: Icone }: { icone: LucideIcon }) {
 /** Encadré d'information discret. */
 export function Encadre({ icone: Icone, children }: { icone?: LucideIcon; children: ReactNode }) {
   return (
-    <div className="flex gap-3 items-start rounded-2xl" style={{ padding: "14px 16px", background: "rgba(255,255,255,0.05)" }}>
+    <div
+      className="flex gap-3 items-start rounded-2xl"
+      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.05)" }}
+    >
       {Icone && <Icone size={20} className="shrink-0 mt-px" color="#FDBA74" aria-hidden="true" />}
       <span style={{ fontSize: 14, lineHeight: 1.5, color: TEXTE_LIBELLE }}>{children}</span>
     </div>
