@@ -5,13 +5,20 @@ Redis (Upstash en production), avec repli en mémoire.
 Aucun vrai Redis : « injoignable » est un port local fermé (127.0.0.1:1),
 qui refuse la connexion sans sortir du conteneur.
 """
+import importlib
 import logging
 
 import pytest
 
 from app import create_app, db, limiter
 from app.routes import auth
-from config import OPTIONS_REDIS_LIMITES, ProductionConfig, TestingConfig, options_stockage_limites
+from config import (
+    OPTIONS_REDIS_LIMITES,
+    ProductionConfig,
+    TestingConfig,
+    options_stockage_limites,
+    verifier_stockage_limites,
+)
 
 REDIS_INJOIGNABLE = "redis://127.0.0.1:1/0"
 
@@ -219,3 +226,96 @@ def test_empreinte_depend_de_la_cle_secrete(app, monkeypatch):
         avant = auth._empreinte_limite("+224622529252")
         monkeypatch.setitem(app.config, "SECRET_KEY", "une-autre-cle")
         assert auth._empreinte_limite("+224622529252") != avant
+
+
+# ─── URI illisible : refusée sans jamais être recopiée ───────
+# Incident du 30/12/2026 : `REDIS_URL="rediss://…"` collé depuis l'onglet .env
+# d'Upstash. flask-limiter a refusé le schéma en recopiant la valeur entière,
+# mot de passe compris, dans les journaux de Render.
+
+MOT_DE_PASSE = "mdp-upstash-a-ne-jamais-journaliser"
+HOTE = "hote-prive-42.upstash.io"
+URIS_ILLISIBLES = [
+    f'REDIS_URL="rediss://default:{MOT_DE_PASSE}@{HOTE}:6379"',
+    f'"rediss://default:{MOT_DE_PASSE}@{HOTE}:6379"',
+    f"default:{MOT_DE_PASSE}@{HOTE}:6379",
+    f"rediss:/default:{MOT_DE_PASSE}@{HOTE}:6379",
+    MOT_DE_PASSE,
+    # Bon préfixe, suite mal formée : flask-limiter citerait un fragment
+    # (`Port could not be cast to integer value as '…'`).
+    f"rediss://default:{MOT_DE_PASSE}",
+    f"rediss://default:{MOT_DE_PASSE}#abc@{HOTE}:6379",
+    f"rediss://default:{MOT_DE_PASSE}/abc@{HOTE}:6379",
+    f'rediss://default:{MOT_DE_PASSE}@{HOTE}:6379"',
+    f'rediss://default:x@{HOTE}:6379\nUPSTASH_TOKEN="{MOT_DE_PASSE}"',
+    f"rediss://default:x@{HOTE}:6379 {MOT_DE_PASSE}",
+    f"memory://{MOT_DE_PASSE}",
+    # Chemins où l'analyse d'URL ou redis-py citeraient la valeur.
+    f"rediss://default:{MOT_DE_PASSE}\uff20{HOTE}:6379",
+    f"rediss://default:x@[{MOT_DE_PASSE}]:6379",
+    f"rediss://default:x@{HOTE}:6379?db={MOT_DE_PASSE}",
+    f"rediss://default:12{MOT_DE_PASSE}?x@{HOTE}:6379",
+    f"rediss://{MOT_DE_PASSE}",
+]
+
+
+@pytest.mark.parametrize("uri", ["memory://", "redis://localhost:6379/0",
+                                 "redis://localhost", "redis://127.0.0.1:6379/",
+                                 f"rediss://default:{MOT_DE_PASSE}@{HOTE}:6379"])
+def test_uri_lisible_acceptee(uri):
+    verifier_stockage_limites(uri)
+
+
+@pytest.mark.parametrize("uri", URIS_ILLISIBLES)
+def test_uri_illisible_refusee_sans_etre_citee(uri):
+    with pytest.raises(RuntimeError, match="RATELIMIT_STORAGE_URI") as erreur:
+        verifier_stockage_limites(uri)
+    message = str(erreur.value)
+    assert MOT_DE_PASSE not in message
+    assert HOTE not in message
+    assert "default" not in message
+    assert erreur.value.__cause__ is None and erreur.value.__context__ is None
+
+
+def test_uri_avec_prefixe_explique_la_cause():
+    with pytest.raises(RuntimeError, match="pas au début"):
+        verifier_stockage_limites(URIS_ILLISIBLES[0])
+
+
+@pytest.mark.parametrize("uri", URIS_ILLISIBLES)
+def test_create_app_refuse_l_uri_avant_flask_limiter(tmp_path, uri):
+    class UriIllisible(TestingConfig):
+        RATELIMIT_STORAGE_URI = uri
+        UPLOAD_FOLDER = str(tmp_path)
+
+    with pytest.raises(RuntimeError) as erreur:
+        create_app(UriIllisible)
+    # Notre erreur, pas celle de flask-limiter (ConfigurationError), qui
+    # citerait la valeur.
+    assert type(erreur.value) is RuntimeError
+    assert MOT_DE_PASSE not in str(erreur.value)
+    assert erreur.value.__cause__ is None and erreur.value.__context__ is None
+
+
+@pytest.mark.parametrize("uri", URIS_ILLISIBLES)
+def test_production_refuse_l_uri_sans_la_journaliser(env_production, monkeypatch,
+                                                      caplog, uri):
+    monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI", uri)
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(RuntimeError) as erreur:
+        ProductionConfig()
+
+    assert MOT_DE_PASSE not in str(erreur.value)
+    assert MOT_DE_PASSE not in caplog.text
+
+
+def test_uri_debarrassee_des_espaces_de_l_environnement(monkeypatch):
+    uri = f"rediss://default:{MOT_DE_PASSE}@{HOTE}:6379"
+    monkeypatch.setenv("RATELIMIT_STORAGE_URI", f"  {uri}\n")
+    import config
+    try:
+        importlib.reload(config)
+        assert uri == config.Config.RATELIMIT_STORAGE_URI
+    finally:
+        monkeypatch.delenv("RATELIMIT_STORAGE_URI")
+        importlib.reload(config)
