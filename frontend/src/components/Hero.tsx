@@ -207,7 +207,7 @@ export function Hero() {
           <div className="mx-auto flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
             <Link
               to="/onboarding/tenant"
-              className="flex min-h-[52px] items-center justify-center gap-3 rounded-2xl bg-[#F97316] px-6 py-4 text-base font-semibold text-white transition-transform active:scale-95"
+              className="flex min-h-[52px] items-center justify-center gap-3 rounded-2xl bouton-action appui px-6 py-4 text-base font-semibold"
             >
               <Users size={20} aria-hidden="true" />
               Je cherche un logement

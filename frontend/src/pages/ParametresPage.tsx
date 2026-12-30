@@ -147,7 +147,7 @@ export function ParametresPage() {
 
   const identite = (
     <>
-      <Avatar nom={user.full_name} url={user.avatar_url} taille={56} forme="rond" fond="#F97316" />
+      <Avatar nom={user.full_name} url={user.avatar_url} taille={56} forme="rond" fond="#C2410C" />
       <span className="grow min-w-0">
         <span className="block font-extrabold line-clamp-2 leading-snug" style={{ fontSize: 17, color: "#1E293B" }}>
           {user.full_name}

@@ -130,7 +130,7 @@ export function ChangementMotDePasse() {
       <button
         type="submit"
         disabled={changement.enCours}
-        className="bouton-action appui w-full h-[54px] mt-1 rounded-2xl font-bold text-white disabled:opacity-60"
+        className="bouton-action appui w-full h-[54px] mt-1 rounded-2xl font-bold text-white"
       >
         {changement.enCours ? "Modification…" : "Modifier"}
       </button>

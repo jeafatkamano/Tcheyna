@@ -339,7 +339,7 @@ function ParcoursLocataire({
                           onClick={() => basculerQuartier(q)}
                           className="px-3 py-1.5 rounded-full text-xs font-semibold transition-colors"
                           style={{
-                            background: actif ? "#F97316" : "#F0F4FA",
+                            background: actif ? "#C2410C" : "#F0F4FA",
                             color: actif ? "white" : "#64748B",
                           }}
                         >
@@ -361,8 +361,8 @@ function ParcoursLocataire({
               <button
                 onClick={validerCriteres}
                 disabled={enregistrementCriteres.enCours}
-                className="w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2 transition-transform active:scale-[0.98] disabled:opacity-60"
-                style={{ background: "#F97316", fontSize: "16px" }}
+                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
+                style={{ fontSize: "16px" }}
               >
                 {enregistrementCriteres.enCours ? "Enregistrement…" : "Continuer"}
                 <ArrowRight size={18} />
@@ -553,8 +553,8 @@ function ParcoursLocataire({
               <button
                 onClick={validerSituation}
                 disabled={enregistrementSituation.enCours || televersement.enCours}
-                className="w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2 transition-transform active:scale-[0.98] disabled:opacity-60"
-                style={{ background: "#F97316", fontSize: "16px" }}
+                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
+                style={{ fontSize: "16px" }}
               >
                 {enregistrementSituation.enCours ? "Enregistrement…" : "Terminer et voir les annonces"}
                 <ArrowRight size={18} />

@@ -408,8 +408,7 @@ export function ModaleAvis({ matchId, cible, onFerme, onPublie }: ModaleAvisProp
         <button
           onClick={publier}
           disabled={note === 0 || publication.enCours}
-          className="w-full py-4 rounded-2xl font-semibold text-white disabled:opacity-50"
-          style={{ background: "#F97316" }}
+          className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white"
         >
           {publication.enCours ? "Publication…" : "Publier mon avis"}
         </button>

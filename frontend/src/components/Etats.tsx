@@ -120,16 +120,14 @@ export function ListeVide({ titre, description, icone, action }: VideProps) {
         ("to" in action ? (
           <Link
             to={action.to}
-            className="mt-2 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white"
-            style={{ background: "#F97316" }}
+            className="bouton-action appui mt-2 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white"
           >
             {action.label}
           </Link>
         ) : (
           <button
             onClick={action.onClick}
-            className="mt-2 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white"
-            style={{ background: "#F97316" }}
+            className="bouton-action appui mt-2 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white"
           >
             {action.label}
           </button>

@@ -28,8 +28,8 @@ export function NotFound() {
       <div className="flex flex-col gap-3 w-full max-w-xs">
         <Link
           to={user ? accueilDuRole() : "/"}
-          className="flex items-center justify-center gap-2 py-4 rounded-2xl font-semibold text-white"
-          style={{ background: "#F97316", fontSize: "15px" }}
+          className="bouton-action appui flex items-center justify-center gap-2 py-4 rounded-2xl font-semibold text-white"
+          style={{ fontSize: "15px" }}
         >
           <Home size={18} />
           {user ? "Retour à mon espace" : "Retour à l'accueil"}
