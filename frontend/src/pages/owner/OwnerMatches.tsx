@@ -388,7 +388,7 @@ export function OwnerMatches() {
                               <button
                                 onClick={() => repondre(match, "accepted")}
                                 disabled={reponse.enCours}
-                                className="bouton-action appui flex-[2] flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
+                                className="bouton-action appui flex-[2] flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold text-white"
                               >
                                 {frais?.etat === "echec" ? <RefreshCw size={15} /> : <Check size={15} />}
                                 {frais?.etat === "echec" ? "Réessayer" : "Accepter et discuter"}
@@ -722,7 +722,7 @@ export function ModaleVisite({
         <button
           onClick={planifier}
           disabled={!date || planification.enCours}
-          className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white disabled:opacity-50"
+          className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white"
         >
           {planification.enCours ? "Enregistrement…" : "Confirmer la visite"}
         </button>

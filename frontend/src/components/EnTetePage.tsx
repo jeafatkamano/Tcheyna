@@ -111,7 +111,7 @@ export function BoutonCompte({ nom, url, taille = 44 }: { nom?: string | null; u
       className="appui w-11 h-11 shrink-0 rounded-full flex items-center justify-center"
     >
       <span className="block rounded-full" style={{ boxShadow: "0 0 0 2px rgba(255,255,255,0.3)" }}>
-        <Avatar nom={nom} url={url} taille={taille} forme="rond" fond="#F97316" />
+        <Avatar nom={nom} url={url} taille={taille} forme="rond" fond="#C2410C" />
       </span>
     </Link>
   );

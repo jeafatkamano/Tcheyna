@@ -793,7 +793,7 @@ function Formulaire({
             ref={publierRef}
             type="submit"
             disabled={enCours}
-            className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white disabled:opacity-60"
+            className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white"
             style={{ fontSize: "16px" }}
           >
             {enCours ? "Enregistrement…" : courante ? "Enregistrer les modifications" : "Publier l'annonce"}

@@ -416,7 +416,7 @@ export function ConversationPage({ volet = false, onActivite }: Props = {}) {
             onClick={envoyer}
             disabled={fermee || !saisie.trim() || envoiEnCours}
             aria-describedby={fermee ? ID_EXPLICATION_FERMETURE : undefined}
-            className="bouton-action appui w-[46px] h-[46px] rounded-full text-white shrink-0 flex items-center justify-center disabled:opacity-40"
+            className="bouton-action appui w-[46px] h-[46px] rounded-full text-white shrink-0 flex items-center justify-center"
             aria-label="Envoyer"
           >
             <Send size={19} aria-hidden="true" />

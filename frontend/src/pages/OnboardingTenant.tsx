@@ -361,7 +361,7 @@ function ParcoursLocataire({
               <button
                 onClick={validerCriteres}
                 disabled={enregistrementCriteres.enCours}
-                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
+                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
                 style={{ fontSize: "16px" }}
               >
                 {enregistrementCriteres.enCours ? "Enregistrement…" : "Continuer"}
@@ -553,7 +553,7 @@ function ParcoursLocataire({
               <button
                 onClick={validerSituation}
                 disabled={enregistrementSituation.enCours || televersement.enCours}
-                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
+                className="bouton-action appui w-full py-4 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
                 style={{ fontSize: "16px" }}
               >
                 {enregistrementSituation.enCours ? "Enregistrement…" : "Terminer et voir les annonces"}

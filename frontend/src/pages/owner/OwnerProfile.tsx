@@ -197,7 +197,7 @@ export function OwnerProfile() {
             <button
               onClick={enregistrer}
               disabled={enregistrement.enCours}
-              className="bouton-action appui w-full py-3.5 rounded-2xl font-semibold text-white disabled:opacity-60"
+              className="bouton-action appui w-full py-3.5 rounded-2xl font-semibold text-white"
             >
               {enregistrement.enCours ? "Enregistrement…" : "Enregistrer"}
             </button>

@@ -348,7 +348,7 @@ function VignetteEnFile({
 
       <figcaption
         className="absolute bottom-1 left-1 right-1 px-1.5 py-0.5 rounded font-semibold"
-        style={{ background: enErreur ? "#DC2626" : "#F97316", color: "white", fontSize: "9px" }}
+        style={{ background: enErreur ? "#DC2626" : "#C2410C", color: "white", fontSize: "9px" }}
       >
         {libelle}
         {photo.etat === "envoi" && (
