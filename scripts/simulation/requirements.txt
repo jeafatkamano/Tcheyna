@@ -1,0 +1,4 @@
+# Outils de la simulation seulement (scripts/simulation/.venv).
+# Le backend garde ses propres dépendances : rien ici n'est déployé.
+locust==2.49.0      # https://github.com/locustio/locust (MIT)
+requests==2.34.2
