@@ -7,8 +7,10 @@ discutent, visitent, concluent et se notent, **en passant par la vraie API**
 (mêmes routes, mêmes règles, mêmes refus que le site).
 
 Tout tourne sur le poste : base SQLite jetable, aucun SMS, aucun paiement
-réel, aucune clé. La production n'est jamais touchée (le lanceur refuse toute
-API qui n'est pas sur `127.0.0.1`).
+réel, aucune clé. La production n'est jamais touchée : les faux utilisateurs
+refusent toute API qui n'est pas sur ce poste ET qui ne renvoie pas le jeton
+aléatoire du lancement en cours (`simu/garde.py`). Un `python run.py` local
+branché sur la vraie base est donc refusé lui aussi.
 
 ## Lancer
 
@@ -38,7 +40,9 @@ les erreurs de chaque route :
 python scripts/simulation/lancer.py charge
 ```
 
-puis ouvrir http://127.0.0.1:8089. Sans interface, avec un rapport HTML :
+puis ouvrir http://127.0.0.1:8089 (visible de ce poste seulement). Le
+dépôt de pièces et la modération par l'admin restent propres au mode
+histoire. Sans interface, avec un rapport HTML :
 
 ```
 python scripts/simulation/lancer.py charge --headless -u 100 -r 5 -t 3m --html rapport/charge.html
@@ -61,6 +65,8 @@ minute) ; rien n'est ajouté aux dépendances du backend.
   développement, les chiffres servent à comparer deux versions, pas à prédire
   la production.
 - **Récit** : qui a fait quoi, jour par jour.
+- `rapport/api.log` : journal de l'API pendant la simulation, pour retrouver
+  la cause d'une anomalie 500.
 
 ## Comment c'est fait
 
@@ -73,12 +79,13 @@ minute) ; rien n'est ajouté aux dépendances du backend.
 | `simu/personas.py` | Faux habitants de Conakry : noms, quartiers, métiers, budgets, annonces |
 | `simu/monde.py` | Ce que chacun fait à chaque tour, selon son rôle et son caractère |
 | `simu/client.py` | Appels HTTP, verdict de chaque réponse, journal |
+| `simu/garde.py` | Refuse toute API autre que celle du lancement en cours |
 
 Choix qui comptent :
 
 - **Environnement imposé avant l'import de l'application** : base SQLite dans
   un dossier temporaire, mode développement, toutes les clés externes vides
-  (SMS, Supabase, Turnstile). `load_dotenv` ne remplace jamais une variable
+  (SMS, Supabase, Turnstile), clés de signature neuves à chaque lancement. `load_dotenv` ne remplace jamais une variable
   déjà posée : même un `backend/.env` qui contiendrait l'URL de la production
   ou de vraies clés SMS est ignoré.
 - **Faux CinetPay** : sans lui, toute acceptation de candidature s'arrête sur
@@ -96,8 +103,7 @@ Choix qui comptent :
   (`debug_code`) au lieu d'envoyer un SMS ; les faux utilisateurs le saisissent,
   et un sur dix se trompe une fois.
 - **Données inventées** : e-mails en `@simulation.test` (domaine réservé,
-  aucun message ne peut partir), numéros `+224 699…` / `+224 698…` non
-  attribués, pièces d'identité dessinées (fond clair et traits, aucun vrai
+  aucun message ne peut partir), numéros `+224 699…` / `+224 698…` inventés, pièces d'identité dessinées (fond clair et traits, aucun vrai
   document imité), photos unies.
 - Le temps est le vrai temps : un « jour » est un tour, pas 24 heures. Ce qui
   dépend des dates (rappels de la veille, expiration des annonces, délai de

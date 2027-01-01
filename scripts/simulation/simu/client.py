@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 # (méthode, motif de route, code) considérés comme des refus métier attendus.
-# Le motif est comparé au début du chemin, identifiants remplacés par {id}.
+# Comparaison exacte avec la route, identifiants remplacés par {id}.
 REFUS_PREVUS: set[tuple[str, str, int]] = {
     ("POST", "/api/matches/", 403),            # niveau de confiance insuffisant
     ("POST", "/api/matches/", 409),            # déjà candidaté, plafond atteint

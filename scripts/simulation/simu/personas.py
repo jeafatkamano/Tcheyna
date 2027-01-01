@@ -1,9 +1,8 @@
 """Faux habitants de Conakry : noms, quartiers, budgets, comportements.
 
 Tout est inventé. Les e-mails finissent en `.test` (domaine réservé, RFC 2606 :
-aucun message ne peut partir) et les numéros sont tirés d'une plage fictive
-`+224 6 99 …`, pour qu'aucune donnée ne ressemble à celle d'une vraie personne
-joignable.
+aucun message ne peut partir) et les numéros `+224 699 …` sont inventés ;
+aucun SMS ne part de toute façon (clés SMS vidées par serveur_simulation.py).
 """
 from __future__ import annotations
 
@@ -73,7 +72,7 @@ class Persona:
 
 
 def _telephone(n: int) -> str:
-    # Plage fictive, jamais attribuée : +224 699 xx xx xx.
+    # Numéro inventé : +224 699 xx xx xx (aucun SMS n'est envoyé).
     return f"+224699{n % 1_000_000:06d}"
 
 

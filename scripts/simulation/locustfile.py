@@ -1,17 +1,17 @@
 """Mode charge : des centaines de faux utilisateurs en même temps, avec Locust.
 
 Locust (https://github.com/locustio/locust, licence MIT) fait tourner les
-mêmes parcours que le mode histoire, mais en parallèle, et affiche en direct
+parcours du mode histoire en parallèle (sauf le dépôt de pièces d'identité et
+la modération par l'admin, propres au mode histoire), et affiche en direct
 dans le navigateur le nombre d'utilisateurs, les requêtes par seconde, les
 temps de réponse et les erreurs de chaque route.
 
-    locust -f locustfile.py --host http://127.0.0.1:5055
+    python scripts/simulation/lancer.py charge
     # puis ouvrir http://127.0.0.1:8089, choisir le nombre d'utilisateurs
 
 Sans interface (rapport HTML à la fin) :
 
-    locust -f locustfile.py --host http://127.0.0.1:5055 --headless \
-        -u 100 -r 5 -t 3m --html rapport/charge.html
+    python scripts/simulation/lancer.py charge --headless -u 100 -r 5 -t 3m --html rapport/charge.html
 
 Ici, un refus métier (402 des frais, 403 niveau de confiance…) compte comme
 un succès dans les statistiques Locust : seules les anomalies (5xx, codes
@@ -30,9 +30,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from simu import personas as P
 from simu.client import Journal
+from simu.garde import verifier_api_de_simulation
 from simu.monde import Monde
 
-HOTES_LOCAUX = ("127.0.0.1", "localhost", "[::1]")
 _rng = random.Random(int(os.getenv("SIMU_GRAINE", "7")))
 _prefixe = f"c{random.Random().getrandbits(16):04x}"
 _compteur = {"n": 0}
@@ -71,12 +71,9 @@ class SessionLocust:
 @events.init.add_listener
 def _initialiser(environment, **_kwargs):
     global MONDE
-    hote = (environment.host or "").split("://", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0]
-    if hote not in HOTES_LOCAUX:
-        raise SystemExit(f"⛔ Hôte refusé : {hote!r}. Le mode charge ne vise qu'une API locale.")
-    admin_mdp = os.getenv("SIMU_ADMIN_MDP", "")
-    admin = (os.getenv("SIMU_ADMIN_EMAIL", "admin@simulation.test"), admin_mdp) if admin_mdp else None
-    MONDE = Monde(lambda: None, environment.host, _rng, JOURNAL, [], admin)
+    verifier_api_de_simulation(environment.host or "")
+    # Pas d'administrateur en mode charge : la modération reste au mode histoire.
+    MONDE = Monde(lambda: None, environment.host, _rng, JOURNAL, [], None)
 
 
 @events.quitting.add_listener

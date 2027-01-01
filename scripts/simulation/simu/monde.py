@@ -264,7 +264,10 @@ class Monde:
             message = self.rng.choice(P.MOTS_CANDIDATURE).format(lieu=self.rng.choice(P.QUARTIERS))
             code, corps = c.appeler("POST", "/api/matches/", "candidature",
                                     json_corps={"listing_id": annonce["id"], "message": message})
-            deja.add(annonce["id"])
+            # Après un 403 (numéro ou identité à vérifier), le locataire
+            # pourra recandidater une fois vérifié.
+            if code in (200, 201, 409):
+                deja.add(annonce["id"])
             if code in (200, 201):
                 m = corps.get("match") or corps
                 proprio = self.annonces.get(annonce["id"])

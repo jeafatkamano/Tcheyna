@@ -1,8 +1,8 @@
 """Lance la vraie API Tcheyna sur une base jetable, avec un faux CinetPay.
 
-À lancer avec l'interpréteur du backend (lancer.sh le fait) :
+Lancé par lancer.py avec l'interpréteur du backend, et la variable SIMU_JETON :
 
-    ../backend/.venv/bin/python serveur_simulation.py --dossier /tmp/tcheyna-simu
+    backend/.venv/bin/python scripts/simulation/serveur_simulation.py --dossier <dossier temporaire>
 
 Ce que fait ce serveur, et pourquoi :
 
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import sys
 import threading
 import uuid
@@ -57,6 +58,10 @@ def imposer_environnement(dossier: Path, port_api: int, port_cinetpay: int) -> N
         "CINETPAY_SITE_ID": "000000",
         "CINETPAY_NOTIFY_URL": f"http://127.0.0.1:{port_api}/api/payments/callback",
         "CINETPAY_RETURN_URL": "http://127.0.0.1:5173/paiements",
+        # Clés neuves à chaque lancement : jamais celles de backend/.env.
+        "SECRET_KEY": secrets.token_urlsafe(48),
+        "JWT_SECRET_KEY": secrets.token_urlsafe(48),
+        "OTP_HMAC_KEY": secrets.token_urlsafe(48),
     })
     for nom in VARIABLES_VIDES:
         os.environ[nom] = ""
@@ -144,6 +149,9 @@ def main() -> int:
     ap.add_argument("--port-cinetpay", type=int, default=5056)
     args = ap.parse_args()
 
+    jeton = os.environ.get("SIMU_JETON", "")
+    if len(jeton) < 16:
+        sys.exit("⛔ SIMU_JETON absent : lancez la simulation avec lancer.py.")
     imposer_environnement(args.dossier.resolve(), args.port, args.port_cinetpay)
     os.chdir(BACKEND)
     sys.path.insert(0, str(BACKEND))
@@ -163,6 +171,10 @@ def main() -> int:
     paiements.CINETPAY_INIT_URL = f"http://127.0.0.1:{args.port_cinetpay}/v2/payment"
     paiements.CINETPAY_CHECK_URL = f"http://127.0.0.1:{args.port_cinetpay}/v2/payment/check"
     faux_cinetpay(args.port_cinetpay)
+
+    # Marqueur de CE lancement : histoire.py et locustfile.py refusent toute API
+    # qui ne le renvoie pas (simu/garde.py). Ajouté ici, pas dans le backend.
+    app.add_url_rule("/__simulation", "simulation_jeton", lambda: {"jeton": jeton})
 
     print(f"✅ API de simulation : http://127.0.0.1:{args.port}  "
           f"(faux CinetPay : {args.port_cinetpay}, base : {args.dossier})", flush=True)

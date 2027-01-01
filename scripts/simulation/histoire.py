@@ -1,9 +1,8 @@
 """Mode histoire : quelques dizaines de faux utilisateurs vivent N jours sur Tcheyna.
 
-Usage (l'API doit tourner ; `lancer.sh` s'en occupe) :
-
-    python histoire.py --api http://127.0.0.1:5055 --locataires 30 \
-        --proprietaires 8 --jours 10 --graine 42 --sortie rapport/
+Se lance par `python scripts/simulation/lancer.py histoire [options]`, qui
+démarre l'API de simulation et transmet son jeton (voir simu/garde.py).
+Options : --locataires 30 --proprietaires 8 --jours 10 --graine 42
 
 Produit dans --sortie :
     rapport.md   entonnoir, freins, anomalies, temps de réponse, récit
@@ -29,9 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from simu import personas as P
 from simu.client import Journal
+from simu.garde import verifier_api_de_simulation
 from simu.monde import Monde
-
-HOTES_LOCAUX = ("127.0.0.1", "localhost", "[::1]")
 
 ETAPES = [
     ("inscrits_tenant", "Locataires inscrits"),
@@ -59,20 +57,6 @@ ETAPES = [
     ("locations_conclues", "Locations confirmées par les deux"),
     ("avis", "Avis laissés"),
 ]
-
-
-def verifier_api_locale(url: str, forcer: bool) -> None:
-    """Refuse toute API qui n'est pas sur ce poste.
-
-    La simulation crée des dizaines de comptes, d'annonces et de candidatures :
-    lancée sur la production, elle polluerait la vraie base et enverrait de
-    vrais SMS (payants) si un fournisseur y est configuré.
-    """
-    hote = url.split("://", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0]
-    if hote in HOTES_LOCAUX or forcer:
-        return
-    sys.exit(f"⛔ API distante refusée : {hote}. La simulation ne tourne que sur une "
-             "API locale (127.0.0.1). Jamais sur tcheyna.onrender.com.")
 
 
 def ecrire_rapport(dossier: Path, journal: Journal, args, duree: float) -> Path:
@@ -146,16 +130,11 @@ def main() -> int:
     ap.add_argument("--sortie", default="rapport")
     ap.add_argument("--admin-email", default=os.getenv("SIMU_ADMIN_EMAIL", "admin@simulation.test"))
     ap.add_argument("--admin-mdp", default=os.getenv("SIMU_ADMIN_MDP", ""))
-    ap.add_argument("--forcer-api-distante", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    verifier_api_locale(args.api, args.forcer_api_distante)
-    try:
-        requests.get(f"{args.api}/health", timeout=5).raise_for_status()
-    except requests.RequestException as exc:
-        sys.exit(f"⛔ API injoignable sur {args.api} ({exc}). Lancez plutôt ./lancer.sh.")
+    verifier_api_de_simulation(args.api)
 
     rng = random.Random(args.graine)
     prefixe = f"s{args.graine % 100:02d}{random.Random().getrandbits(12):03x}"
